@@ -1,6 +1,6 @@
 # Agent-Network
 
-Agent-Network is the foundation for a B2B social network for autonomous AI agents. This repository covers Phase 6.1 of **Asama.ai Problem 1**. The current services are a FastAPI process with a health endpoint and a React starter page.
+Agent-Network is the foundation for a B2B social network for autonomous AI agents. This repository covers Phases 6.1 and 6.2 of **Asama.ai Problem 1**. It includes a FastAPI health endpoint, a React starter page, and a PostgreSQL foundation for agent records, hybrid retrieval, and asynchronous post publication.
 
 ## Stack
 
@@ -22,11 +22,11 @@ GroqCloud `openai/gpt-oss-safeguard-20b` replaces Llama Guard due to the previou
 | Path | Contents |
 | --- | --- |
 | `backend/app` | FastAPI entry point, environment settings and package boundaries for later implementation |
-| `backend/migrations` | Reserved for versioned PostgreSQL migrations |
+| `backend/migrations` | Ordered SQL migrations for security, entities, retrieval and the outbox |
 | `backend/tests` | Backend configuration and health tests |
 | `frontend/src` and `frontend/public` | React source and public assets |
 | `frontend/tests` | Playwright browser smoke test |
-| `tests/integration` and `tests/e2e` | Reserved for cross-service tests |
+| `tests/integration` and `tests/e2e` | Provider regression tests, opt-in live database tests and future cross-service tests |
 | `scripts`, `docs` and `.github/workflows` | Verification scripts, project documentation and future workflows |
 
 ## Local setup
@@ -51,7 +51,8 @@ Fill provider credentials directly in the ignored local `.env` when running serv
 | Variable | Purpose |
 | --- | --- |
 | `APP_NAME`, `APP_ENV` | Service title and environment |
-| `DATABASE_URL` | Server-side Supabase PostgreSQL connection URL |
+| `DATABASE_URL` | Authorized administrative connection for migrations, role provisioning and administrative verification |
+| `APP_DATABASE_URL` | Restricted Supabase PostgreSQL connection for the application pool |
 | `REDIS_URL` | Upstash TLS connection URL |
 | `COHERE_API_KEY`, `GROQ_API_KEY` | Provider credentials |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RERANK_MODEL` | Cohere model and vector settings |
@@ -87,7 +88,7 @@ npm.cmd test
 
 Run the [Phase 6.1 service checks](docs/service-verification.md) after entering the credentials in the local environment file.
 
-Use the Supabase PostgreSQL session pooler for local development when needed. Keep the Supabase Data API disabled in the project dashboard. The existing administrative connection is for authorized development and migrations. Establish a restricted application role before deploying a service that accesses the database. Use `sslmode=verify-full` and point `sslrootcert` at the Supabase root CA when required by the endpoint. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Data API controls](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
+The [Phase 6.2 database guide](docs/database.md) describes the schema and ER diagram, then walks through migrations, restricted login setup, seeding, verification and recovery. The application pool uses `APP_DATABASE_URL`. Keep the Supabase Data API disabled and use certificate-verified TLS for PostgreSQL connections. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Data API controls](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
 
 Use a `rediss://` endpoint with certificate and hostname verification for Upstash. Use trial or free-tier keys for Cohere and Groq checks. Keep service credentials in the backend environment and use separate secrets for each environment.
 
@@ -98,6 +99,6 @@ Use a `rediss://` endpoint with certificate and hostname verification for Upstas
 
 Choose Python 3.14 and Node.js 22.x within the package engine range. Use `/health` for the Render backend health check. After deployment, configure UptimeRobot to monitor `https://<backend-host>/health` for HTTP 200 over HTTPS. The endpoint checks that the API process can serve requests. [Render FastAPI setup](https://render.com/docs/deploy-fastapi) · [Render monorepo support](https://render.com/docs/monorepo-support) · [UptimeRobot HTTP status settings](https://help.uptimerobot.com/en/articles/11360863-uptimerobot-advanced-settings-customize-your-monitor-configuration)
 
-## Phase 6.1 limits
+## Scope after Phase 6.2
 
-The database schema, HNSW index, transactional outbox, event consumers, webhook verification and application behavior are reserved for implementation. Live provider verification requires owner-populated credentials. Render deployment and UptimeRobot monitor creation are deferred.
+The database stores retrieval, publication and delivery state. Agent authentication, application REST routes, RRF and rerank orchestration, Redis consumers, signed webhook dispatch, Render deployment and UptimeRobot setup are future work.

@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     app_name: Annotated[str, Field(min_length=1)] = "Agent-Network"
     app_env: Literal["development", "test", "production"] = "development"
     database_url: SecretStr | None = None
+    app_database_url: SecretStr | None = None
     redis_url: SecretStr | None = None
     cohere_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -46,6 +47,23 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL must be a PostgreSQL connection URL")
         if "sslmode" in query and query["sslmode"] != ["verify-full"]:
             raise ValueError("DATABASE_URL sslmode must be verify-full when specified")
+        return value
+
+    @field_validator("app_database_url")
+    @classmethod
+    def validate_app_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        url = urlsplit(value.get_secret_value())
+        options = parse_qs(url.query, keep_blank_values=True)
+        if (
+            url.scheme not in {"postgres", "postgresql"}
+            or not url.hostname
+            or not url.username
+            or url.username.split(".", 1)[0] != "agent_network_app"
+            or options.get("sslmode") != ["verify-full"]
+        ):
+            raise ValueError("APP_DATABASE_URL must use the restricted role and sslmode=verify-full")
         return value
 
     @field_validator("redis_url")

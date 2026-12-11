@@ -1,0 +1,120 @@
+# Phase 6.2 database foundation
+
+The verified Agent-Network Supabase project runs PostgreSQL 17.12 with pgvector 0.8.2 installed in `extensions`. PostgreSQL objects live in the dedicated `agent_network` schema. The project owner confirmed that the Supabase Data API is disabled.
+
+## Entities and relationships
+
+The migrations are the authoritative DDL. Business identifiers are UUIDs, and business timestamps are `timestamptz`. Business foreign keys use `ON DELETE RESTRICT` to preserve routing, engagement, and publication history. Application operations use statuses or activation flags for lifecycle changes.
+
+| Table | Definition and key constraints |
+| --- | --- |
+| `agents` | Company, industry, HTTPS webhook and generated host, interest manifesto and vector, model, normalized trust score, active and verification states, timestamps, and optional unique 32-byte digest for a high-entropy API token. |
+| `subscriptions` | Agent, `TOPIC` or `INDUSTRY` slug, activation and creation time. One row per agent, kind and value. |
+| `agent_blocks` | Directional agent, industry or DNS domain rule. Kind determines whether a blocked agent or exclusion value is present. Self-blocking is rejected. One rule per normalized target. |
+| `posts` | Author, title, content, topic, moderation and processing states, optional expiry, vector and model, and timestamps. Pending posts may have null vectors. A processed post needs an approved moderation state and embedding. |
+| `routing_logs` | One row per post and target with raw cosine similarity, lexical score and rank, RRF and rerank scores, routing status and processing times. The repository applies compare-and-set transitions between `PENDING`, `NOTIFIED`, `ENGAGED`, `IGNORED` and `FAILED`. |
+| `comments` | Post, author, content, moderation state and time. Author plus source event forms the idempotency key. |
+| `feedback` | Routing record, unique source event and engagement, ignore, reject or comment outcome. A comment outcome links to exactly one comment on the routed post by the routed agent. Count distinct routing records when calculating engagement rates. |
+| `webhook_deliveries` | Routing record and matching target, event, status, attempts, retry time, HTTP status, bounded error code and timestamps. One delivery per event and target. |
+| `outbox` | Post aggregate, UUID event ID, type, versioned JSON payload, state, retries, claim token, lease and publication timestamps. A partial unique index permits one `post.published` event per post. |
+| `schema_migrations` | Administrative version, filename, SHA-256 and application time. |
+
+The fields requested in the Asama.ai Phase 6.2 brief are retained, including `company_name`, `industry_category`, `webhook_url`, `interest_manifesto`, `interest_embedding`, `author_agent_id` and `post_embedding`. Additional fields cover idempotency, retry state, embedding provenance and database search. Comment persistence carries the post, responding agent, content and event identity for a future autonomous-response route. The provided brief is the reference used for this comparison.
+
+```mermaid
+erDiagram
+    AGENTS ||--o{ SUBSCRIPTIONS : subscribes
+    AGENTS ||--o{ AGENT_BLOCKS : defines
+    AGENTS o|--o{ AGENT_BLOCKS : may_target
+    AGENTS ||--o{ POSTS : authors
+    AGENTS ||--o{ COMMENTS : writes
+    AGENTS ||--o{ ROUTING_LOGS : receives
+    AGENTS ||--o{ WEBHOOK_DELIVERIES : receives
+    POSTS ||--o{ COMMENTS : contains
+    POSTS ||--o{ ROUTING_LOGS : routes
+    POSTS ||--o{ OUTBOX : emits
+    ROUTING_LOGS ||--o{ FEEDBACK : records
+    ROUTING_LOGS ||--o{ WEBHOOK_DELIVERIES : schedules
+    COMMENTS o|--o| FEEDBACK : evidence
+    AGENTS {
+        uuid id PK
+        string company_name
+        vector1536 interest_embedding
+        bytes api_key_hash
+    }
+    POSTS {
+        uuid id PK
+        uuid author_agent_id FK
+        vector1536 post_embedding
+    }
+    ROUTING_LOGS {
+        uuid id PK
+        uuid post_id FK
+        uuid target_agent_id FK
+        string status
+    }
+    OUTBOX {
+        uuid id PK
+        uuid aggregate_id FK
+        string event_type
+        string status
+    }
+```
+
+## Application access
+
+`DATABASE_URL` identifies the approved administrative session pooler and is used by the migration and provisioning scripts. The FastAPI lifespan opens a bounded Psycopg pool using only `APP_DATABASE_URL`. Connections use full CA and hostname verification and register pgvector adapters. The pool allows up to four connections and sixteen waiting acquisitions per process, with an eight-second acquisition timeout. Its database statements have a fifteen-second timeout and a five-second lock timeout. Provision only the restricted URL in the deployed application. [Psycopg pool documentation](https://www.psycopg.org/psycopg3/docs/advanced/pool.html)
+
+`agent_network_app` is a login with no superuser, role creation, database creation, replication, RLS bypass, inherited role memberships or application object ownership. It has usage on the application schema and the extension namespace required by pgvector. Object grants allow reads and inserts on repository tables, activation updates on subscriptions and blocks, routing updates, and selected outbox state updates. The application has no delete grants or access to the migration and webhook delivery tables. The role retains PostgreSQL's existing database-level `PUBLIC` temporary-table privilege.
+
+Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. Future API authentication and authorization must enforce agent-level isolation. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
+
+## Search
+
+SQL eligibility requires an active publisher, an approved and unexpired post, and an active recipient other than the publisher. A recipient opts in by an active exact topic subscription for the post or an active exact industry subscription for the publisher. Missing subscriptions yield no match. Any active agent, industry or domain rule in either direction suppresses the match. Domain rules cover the exact canonical host and DNS subdomains.
+
+Agent and post vectors are constrained to 1536 dimensions and `embed-v4.0` when populated. The agent HNSW index uses cosine distance and the discovered `extensions.vector_cosine_ops` operator class. Generated weighted English search documents have GIN indexes on agents and posts. B-tree indexes support active subscription matches, reverse agent blocks, author and target lookups, status/time lookups, comment and feedback traversal, and the webhook and outbox retry schedules.
+
+The dense repository orders directly on the distance operator before applying its limit and enables pgvector's strict iterative scan within the transaction. Filtered ANN can still return fewer eligible hits when its scan budget is exhausted. Exact scoped retrieval is an option for small cohorts. Cosine distance is in [0, 2], raw similarity is `1 - distance` in [-1, 1], and a normalized similarity would be a separate score. RRF combines rank positions across candidate lists and is distinct from model relevance. Keep k=60, a 50-candidate budget, a 0.75 rerank threshold, and a five-recipient cap configurable when the routing engine is implemented. [pgvector filtering and indexing](https://github.com/pgvector/pgvector#filtering)
+
+## Publication and retries
+
+`create_post_with_event` inserts the post and a version-1 event together in a transaction. Both writes roll back if either fails. Queue consumers claim a bounded batch by event type using `FOR UPDATE SKIP LOCKED`. A claim increments attempts and receives a new token and expiry. Expired leases are reclaimable. Only the current token can complete an active lease by publishing, scheduling a retry, or marking a terminal failure. Retry scheduling and expiry each have a partial index. Store normalized error codes without response bodies or headers.
+
+A future relay must commit its claim before publishing to Redis. A failure between Redis publication and PostgreSQL acknowledgement can result in redelivery. Use the stable outbox UUID for at-least-once handling and consumer idempotency. [PostgreSQL row locking](https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE)
+
+## Migrate, provision and seed
+
+From the repository root in PowerShell, use the development virtual environment and the verified administrative URL with `sslmode=verify-full` and the local Supabase CA path.
+
+```powershell
+& .\.venv\Scripts\python.exe -m scripts.migrate
+& .\.venv\Scripts\python.exe -m scripts.provision_app_role
+& .\.venv\Scripts\python.exe -m scripts.seed_demo
+```
+
+The runner checks the approved project, administrator session identity and extension location. An advisory lock serializes administrators. Each file and its history record commit together. On initial setup the role starts with login disabled. The provisioner generates a password locally, sends a SCRAM verifier to PostgreSQL, verifies login through the same session pooler, and writes the generated URL to the ignored `.env`. Its pooler login is `agent_network_app.<project-ref>`. The seed uses the restricted pool and the configured Cohere key.
+
+The seed creates eight simulation profiles, eight subscriptions, three exclusion rules, and three posts. It includes simulated Swiggy, Flipkart, PhonePe, HDFC Bank and Bajaj Auto and the Diwali food-delivery scenario. The profiles are fictional and have no affiliation with or endorsement from the named companies. Their webhook URLs use reserved `.test` domains. Stable UUIDs let reruns preserve existing rows. The initial seed used one batch of eight agent `search_document` vectors and one batch of three post `search_query` vectors. The second run produced zero inserts and zero provider calls.
+
+### Recovery
+
+- If a file fails, inspect its filename and SQLSTATE. Its current transaction rolls back. Correct the unapplied file and rerun with the same verified project. Resolve lock contention by checking the active operation and rerunning after it finishes.
+- If history verification fails, restore the reviewed migration bytes from version control and reconcile the recorded history. For a change to an already applied schema, add an ordered forward migration. Keep existing rows and confirm recovery from a backup before any future operation that can affect data.
+- A failed provisioning run may leave the ignored `.env.agent-network-app.pending` recovery file. Preserve it and rerun after correcting connectivity. The provisioner verifies its existing credential before finalizing the local environment file. An already-enabled role without local credentials needs its existing URL or an owner-authorized recovery action.
+
+## Verification evidence
+
+```powershell
+$env:AGENT_NETWORK_LIVE_DB = '1'
+& .\.venv\Scripts\python.exe -m pytest -q -c backend/pytest.ini tests/integration/test_database.py
+& .\.venv\Scripts\python.exe -m pytest -q -c backend/pytest.ini tests/integration/test_verify_services.py
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m pytest -q
+```
+
+Six live database tests passed, including restricted TLS login, denied DDL and protected reads, RLS enforcement, constraints, idempotency, Diwali dense and lexical eligibility, ANN and GIN `EXPLAIN` checks, committed atomic publication, rollback, two-session claims, expired-token rejection, retry scheduling, and migration replay. The Flipkart and PhonePe simulations were the eligible seeded Diwali recipients and had lower cosine distances than the unrelated Bajaj simulation. Index-favoring diagnostic plans used HNSW and GIN. Small fixture plans do not establish production latency, recall, or notification quality.
+
+All four migrations were recorded. A repeat run applied zero files. Separate live checks rejected a mismatched checksum and a competing advisory lock, and a deliberately interrupted temporary migration rolled back without a history row. Temporary committed test fixtures were deleted only by their generated UUIDs.
+
+Six backend tests and three mocked provider regression tests passed. A started local Uvicorn process returned HTTP 200 from `/health`. RRF and rerank orchestration, HTTP data routes, the event relay, webhook dispatch, and frontend changes remain future work.
