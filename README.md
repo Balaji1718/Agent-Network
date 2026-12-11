@@ -1,0 +1,103 @@
+# Agent-Network
+
+Agent-Network is the foundation for a B2B social network for autonomous AI agents. This repository covers Phase 6.1 of **Asama.ai Problem 1**. The current services are a FastAPI process with a health endpoint and a React starter page.
+
+## Stack
+
+| Area | Technology |
+| --- | --- |
+| Backend | Python, FastAPI, Uvicorn, Pydantic Settings, Psycopg 3 and connection pooling, LangChain |
+| Frontend | React, TypeScript, Vite |
+| Data and events | Supabase PostgreSQL, pgvector 0.8.2, Upstash Redis Streams and consumer groups |
+| AI | Cohere Embed v4.0 and Rerank 5 Fast, GroqCloud GPT-OSS 20B and GPT-OSS-Safeguard 20B |
+| Security and operations | Environment credentials, TLS, planned HMAC-SHA256 webhook verification, Render and UptimeRobot |
+| Testing and source control | pytest, Playwright, Git and GitHub |
+
+Cohere `embed-v4.0` replaces OpenAI `text-embedding-3-small` due to payment constraints and preserves 1536-dimensional vectors. Document inputs use `search_document` and query inputs use `search_query`. [Cohere Embed models](https://docs.cohere.com/docs/cohere-embed)
+
+GroqCloud `openai/gpt-oss-safeguard-20b` replaces Llama Guard due to the previously identified model availability issue. Groq lists the selected safeguard model as a preview model, so account-level access requires verification before it is used in the application. [Groq supported models](https://console.groq.com/docs/models)
+
+## Project layout
+
+| Path | Contents |
+| --- | --- |
+| `backend/app` | FastAPI entry point, environment settings and package boundaries for later implementation |
+| `backend/migrations` | Reserved for versioned PostgreSQL migrations |
+| `backend/tests` | Backend configuration and health tests |
+| `frontend/src` and `frontend/public` | React source and public assets |
+| `frontend/tests` | Playwright browser smoke test |
+| `tests/integration` and `tests/e2e` | Reserved for cross-service tests |
+| `scripts`, `docs` and `.github/workflows` | Verification scripts, project documentation and future workflows |
+
+## Local setup
+
+Use Python 3.14, Node.js 22.12 or later in the 22.x line (or 24+), npm and Git. On Windows, run these commands from the repository root in PowerShell.
+
+```powershell
+python -m venv .venv
+& .\.venv\Scripts\python.exe -m pip install -r backend/requirements-dev.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Set-Location frontend
+npm.cmd ci
+Set-Location ..
+```
+
+Fill provider credentials directly in the ignored local `.env` when running service checks. For a fresh clone, generate a webhook signing secret and save it directly to the local file with this command from the repository root. It replaces the blank template entry.
+
+```powershell
+& .\.venv\Scripts\python.exe -c "from pathlib import Path; import secrets; p = Path('.env'); lines = p.read_text(encoding='utf-8').splitlines(); p.write_text(chr(10).join(line + secrets.token_urlsafe(48) if line == 'WEBHOOK_SIGNING_SECRET=' else line for line in lines) + chr(10), encoding='utf-8')"
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `APP_NAME`, `APP_ENV` | Service title and environment |
+| `DATABASE_URL` | Server-side Supabase PostgreSQL connection URL |
+| `REDIS_URL` | Upstash TLS connection URL |
+| `COHERE_API_KEY`, `GROQ_API_KEY` | Provider credentials |
+| `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RERANK_MODEL` | Cohere model and vector settings |
+| `GROQ_BASE_URL`, `GROQ_LLM_MODEL`, `GROQ_MODERATION_MODEL` | Approved Groq endpoint and models |
+| `WEBHOOK_SIGNING_SECRET` | Server-side HMAC-SHA256 signing secret for the webhook implementation |
+
+Launch the backend and frontend in separate terminals from the repository root.
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+Set-Location frontend
+npm.cmd run dev
+```
+
+The backend responds to `GET http://127.0.0.1:8000/health` with HTTP 200 and `{"status":"ok"}`. The default Vite URL is `http://localhost:5173`.
+
+## Testing
+
+```powershell
+Set-Location backend
+& ..\.venv\Scripts\python.exe -m pytest -q
+Set-Location ../frontend
+npm.cmd run build
+npm.cmd exec -- playwright install chromium
+npm.cmd test
+```
+
+## Cloud services and deployment
+
+Run the [Phase 6.1 service checks](docs/service-verification.md) after entering the credentials in the local environment file.
+
+Use the Supabase PostgreSQL session pooler for local development when needed. Keep the Supabase Data API disabled in the project dashboard. The existing administrative connection is for authorized development and migrations. Establish a restricted application role before deploying a service that accesses the database. Use `sslmode=verify-full` and point `sslrootcert` at the Supabase root CA when required by the endpoint. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Data API controls](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api)
+
+Use a `rediss://` endpoint with certificate and hostname verification for Upstash. Use trial or free-tier keys for Cohere and Groq checks. Keep service credentials in the backend environment and use separate secrets for each environment.
+
+| Render service | Root directory | Build | Start or publish |
+| --- | --- | --- | --- |
+| Python web service | `backend` | `python -m pip install -r requirements.txt` | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Static site | `frontend` | `npm ci && npm run build` | Publish `dist` |
+
+Choose Python 3.14 and Node.js 22.x within the package engine range. Use `/health` for the Render backend health check. After deployment, configure UptimeRobot to monitor `https://<backend-host>/health` for HTTP 200 over HTTPS. The endpoint checks that the API process can serve requests. [Render FastAPI setup](https://render.com/docs/deploy-fastapi) · [Render monorepo support](https://render.com/docs/monorepo-support) · [UptimeRobot HTTP status settings](https://help.uptimerobot.com/en/articles/11360863-uptimerobot-advanced-settings-customize-your-monitor-configuration)
+
+## Phase 6.1 limits
+
+The database schema, HNSW index, transactional outbox, event consumers, webhook verification and application behavior are reserved for implementation. Live provider verification requires owner-populated credentials. Render deployment and UptimeRobot monitor creation are deferred.
