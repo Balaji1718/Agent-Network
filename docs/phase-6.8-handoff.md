@@ -2,6 +2,8 @@
 
 The browser-originated POST → ROUTE → RESPOND workflow completed with genuine providers at the isolated threshold of **0.50**. At the unchanged production default of **0.75**, the original Swiggy announcement completed publication, moderation and routing with zero qualifying recipients. The production configuration remains an unresolved assignment-quality case. [Technical evidence and threshold sweep](end-to-end-verification.md)
 
+A post-closure scoring-only context experiment used three additional Cohere reranks. Declared Swiggy industry and manifesto context increased PhonePe/HDFC canonical scores but left them at 0.1863/0.1645, below 0.75; a separately labeled internal-training-center hard negative selected no candidate before or after enrichment. This does not establish a generalizable correction. Stop further provider experiments, keep the production threshold at 0.75 and adaptive routing disabled, and see the [captured queries, scores and cost](../tests/fixtures/phase-6.8-context-experiment.json).
+
 ## Stage outcomes
 
 | Stage | Outcome |

@@ -1,0 +1,93 @@
+{
+  "date": "2026-12-12",
+  "status": "inconclusive; no production correction",
+  "purpose": "Compare deterministic declared-publisher context enrichment for short business announcements without changing their original content.",
+  "configuration": {
+    "model": "rerank-v5.0-fast",
+    "production_threshold": 0.75,
+    "adaptive_routing_enabled": false,
+    "candidate_order": ["phonepe", "hdfc", "bajaj"],
+    "candidate_count": 3,
+    "profile_documents_unchanged": true,
+    "publisher_context_source": "Existing Swiggy (simulation) profile: industry_category and interest_manifesto",
+    "topic_source": "Original post topic field",
+    "content_rewritten": false
+  },
+  "candidate_documents": {
+    "phonepe": "PhonePe (simulation)\nIndustry: digital-payments\nDigital payments and UPI checkout for food delivery and restaurants. We partner with food delivery platforms for Diwali and other festival campaigns, co-fund merchant promotions, offer UPI cashback, and reconcile eligible orders.",
+    "hdfc": "HDFC Bank (simulation)\nIndustry: banking\nCard issuer partnerships for food delivery, dining and retail merchants. We co-fund Diwali card payment campaigns, instant merchant checkout discounts and statement credits, and can define qualifying transactions with a delivery marketplace.",
+    "bajaj": "Bajaj Auto (simulation)\nIndustry: automotive\nElectric three-wheeler production, automotive component procurement, welded battery pack enclosures and vendor tooling capacity. We focus on vehicle manufacturing and industrial supply partnerships."
+  },
+  "publisher_context": {
+    "industry_category": "on-demand-meal-delivery",
+    "interest_manifesto": "Restaurant and grocery delivery, restaurant merchant partnerships, and customer food-delivery campaigns."
+  },
+  "enrichment_format": "Original title, topic and content are preserved as separate fields. A separate section adds the publisher's declared industry and manifesto, labeled as background only and explicitly not as a request, plan, or partnership.",
+  "cached_canonical_original": {
+    "source": "Existing genuine Phase 6.8 canonical run; no new request",
+    "query": "Swiggy Diwali delivery offer\nTopic: diwali-delivery\n5% off all deliveries on Diwali.",
+    "scores": {
+      "phonepe": 0.09504762,
+      "hdfc": 0.071851045,
+      "bajaj": 0.0013840068
+    },
+    "selected_at_0_75": [],
+    "rerank_latency_seconds": 1.0940014999941923
+  },
+  "new_provider_requests": [
+    {
+      "scenario": "canonical_enriched",
+      "label": "Canonical announcement; enrichment does not assert partner intent",
+      "query": "Swiggy Diwali delivery offer\nTopic: diwali-delivery\nContent: 5% off all deliveries on Diwali.\n\nPublisher declared context (background information only; this does not assert a request, plan, or partnership):\nIndustry: on-demand-meal-delivery\nDeclared business context: Restaurant and grocery delivery, restaurant merchant partnerships, and customer food-delivery campaigns.",
+      "scores": {
+        "phonepe": 0.18631165,
+        "hdfc": 0.16452575,
+        "bajaj": 0.0014262517
+      },
+      "selected_at_0_75": [],
+      "latency_seconds": 3.0939
+    },
+    {
+      "scenario": "hard_negative_original",
+      "label": "No capability fit: internal employee training and facility operations only",
+      "query": "Swiggy opens customer-support training center\nTopic: corporate-update\nWe are opening an internal training center in Pune for customer-support staff. The announcement covers employee onboarding and facility operations only.",
+      "relevant_profiles": [],
+      "scores": {
+        "phonepe": 0.0019254641,
+        "hdfc": 0.0016334109,
+        "bajaj": 0.0016249184
+      },
+      "selected_at_0_75": [],
+      "latency_seconds": 1.3717
+    },
+    {
+      "scenario": "hard_negative_enriched",
+      "label": "Same independently defined hard negative with identical publisher context",
+      "query": "Swiggy opens customer-support training center\nTopic: corporate-update\nContent: We are opening an internal training center in Pune for customer-support staff. The announcement covers employee onboarding and facility operations only.\n\nPublisher declared context (background information only; this does not assert a request, plan, or partnership):\nIndustry: on-demand-meal-delivery\nDeclared business context: Restaurant and grocery delivery, restaurant merchant partnerships, and customer food-delivery campaigns.",
+      "relevant_profiles": [],
+      "scores": {
+        "phonepe": 0.043277808,
+        "hdfc": 0.027698193,
+        "bajaj": 0.0020570378
+      },
+      "selected_at_0_75": [],
+      "latency_seconds": 1.2822
+    }
+  ],
+  "provider_usage": {
+    "cohere_rerank_calls": 3,
+    "cohere_embedding_calls": 0,
+    "groq_calls": 0,
+    "moderation_calls": 0,
+    "total_measured_latency_seconds": 5.7478,
+    "mean_measured_latency_seconds": 1.9159,
+    "quota_counter_note": "A preflight quota check called the rate limiter's consume path once without making a provider request. At the final read, the rerank bucket showed 4 increments (3 actual reranks plus that preflight check); the Cohere account counter showed 34."
+  },
+  "conclusion": {
+    "canonical_improvement": "PhonePe and HDFC scores increased but remained far below 0.75.",
+    "hard_negative_false_positives_at_0_75": 0,
+    "credible_generalizable_improvement_established": false,
+    "further_provider_experiments": "stopped",
+    "production_changes": "none"
+  }
+}
