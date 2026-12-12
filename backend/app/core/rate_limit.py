@@ -39,3 +39,16 @@ class RateLimiter:
 
     def ready(self) -> bool:
         return self.client.ping() is True
+
+
+def provider_delay(limiter, settings: Settings, operation: str) -> int:
+    provider = "groq" if operation == "moderation" else "cohere"
+    wait = limiter.consume(
+        operation, provider, limit=getattr(settings, f"{operation}_rate_limit"), window=settings.rate_window_seconds,
+    )
+    if wait or provider == "groq":
+        return wait
+    return limiter.consume(
+        "cohere_account", provider, limit=settings.cohere_account_rate_limit,
+        window=settings.cohere_account_window_seconds,
+    )

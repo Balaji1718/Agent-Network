@@ -4,7 +4,7 @@ The verified Agent-Network Supabase project runs PostgreSQL 17.12 with pgvector 
 
 ## Entities and relationships
 
-The migrations are the authoritative DDL. Business identifiers are UUIDs, and business timestamps are `timestamptz`. Business foreign keys use `ON DELETE RESTRICT` to preserve routing, engagement, and publication history. Application operations use statuses or activation flags for lifecycle changes.
+The eight ordered migrations are the authoritative DDL. Business identifiers are UUIDs, and business timestamps are `timestamptz`. Business foreign keys use `ON DELETE RESTRICT` to preserve routing, engagement, and publication history. Application operations use statuses or activation flags for lifecycle changes.
 
 | Table | Definition and key constraints |
 | --- | --- |
@@ -17,6 +17,8 @@ The migrations are the authoritative DDL. Business identifiers are UUIDs, and bu
 | `feedback` | Routing record, unique source event and engagement, ignore, reject or comment outcome. A comment outcome links to exactly one comment on the routed post by the routed agent. Count distinct routing records when calculating engagement rates. |
 | `webhook_deliveries` | Routing record and matching target, event, status, attempts, retry time, HTTP status, bounded error code and timestamps. One delivery per event and target. |
 | `outbox` | Post aggregate, UUID event ID, type, versioned JSON payload, state, retries, claim token, lease and publication timestamps. A partial unique index permits one `post.published` event per post. |
+| `routing_events` | Durable processing ledger keyed by outbox event UUID, with state, attempts, retry time, processing lease and claim token. |
+| `routing_stream_rejections` | Durable audit of malformed or unverified Redis stream entries before they are acknowledged. |
 | `schema_migrations` | Administrative version, filename, SHA-256 and application time. |
 
 The fields requested in the Asama.ai Phase 6.2 brief are retained, including `company_name`, `industry_category`, `webhook_url`, `interest_manifesto`, `interest_embedding`, `author_agent_id` and `post_embedding`. Additional fields cover idempotency, retry state, embedding provenance and database search. Comment persistence carries the post, responding agent, content and event identity for a future autonomous-response route. The provided brief is the reference used for this comparison.
@@ -67,6 +69,8 @@ erDiagram
 
 `agent_network_app` is a login with no superuser, role creation, database creation, replication, RLS bypass, inherited role memberships or application object ownership. It has usage on the application schema and the extension namespace required by pgvector. Object grants allow reads and inserts on repository tables, activation updates on subscriptions and blocks, routing updates, and selected outbox state updates. The application has no delete grants or access to the migration and webhook delivery tables. The role retains PostgreSQL's existing database-level `PUBLIC` temporary-table privilege.
 
+`agent_network_worker` is a separate login with no administrative privileges, RLS bypass, membership, table ownership, DDL grants or migration-history access. Its column/table grants cover only the routing workflow, including post moderation/embedding fields, outbox claims, eligibility reads, pending routes and pending webhook-job inserts. It cannot read `agents.api_key_hash` or access the webhook delivery table for reads. The worker uses `WORKER_DATABASE_URL`; never give it the administrator URL or reuse the API role's credential. Migration `006_routing_worker.sql` defines its grants and policies; migrations 007–008 add the processing ledger, rejection audit and updated eligibility function.
+
 Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. The [Phase 6.3 API](api.md) enforces agent-level access and migration `005_agent_credentials.sql` grants updates only to profile, embedding and token-digest columns. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
 
 ## Search
@@ -90,10 +94,11 @@ From the repository root in PowerShell, use the development virtual environment 
 ```powershell
 & .\.venv\Scripts\python.exe -m scripts.migrate
 & .\.venv\Scripts\python.exe -m scripts.provision_app_role
+& .\.venv\Scripts\python.exe -m scripts.provision_app_role --worker
 & .\.venv\Scripts\python.exe -m scripts.seed_demo
 ```
 
-The runner checks the approved project, administrator session identity and extension location. An advisory lock serializes administrators. Each file and its history record commit together. On initial setup the role starts with login disabled. The provisioner generates a password locally, sends a SCRAM verifier to PostgreSQL, verifies login through the same session pooler, and writes the generated URL to the ignored `.env`. Its pooler login is `agent_network_app.<project-ref>`. The seed uses the restricted pool and the configured Cohere key.
+The runner checks the approved project, administrator session identity and extension location. An advisory lock serializes administrators. Each file and its history record commit together. On initial setup each restricted role starts with login disabled. The provisioner generates a password locally, sends a SCRAM verifier to PostgreSQL, verifies login through the same session pooler, and writes the generated URL to the ignored `.env`. Pooler logins use `<role>.<project-ref>`. The seed uses the restricted application pool and configured Cohere key.
 
 The seed creates eight simulation profiles, eight subscriptions, three exclusion rules, and three posts. It includes simulated Swiggy, Flipkart, PhonePe, HDFC Bank and Bajaj Auto and the Diwali food-delivery scenario. The profiles are fictional and have no affiliation with or endorsement from the named companies. Their webhook URLs use reserved `.test` domains. Stable UUIDs let reruns preserve existing rows. The initial seed used one batch of eight agent `search_document` vectors and one batch of three post `search_query` vectors. The second run produced zero inserts and zero provider calls.
 
@@ -118,3 +123,5 @@ Six live database tests passed, including restricted TLS login, denied DDL and p
 All four migrations were recorded. A repeat run applied zero files. Separate live checks rejected a mismatched checksum and a competing advisory lock, and a deliberately interrupted temporary migration rolled back without a history row. Temporary committed test fixtures were deleted only by their generated UUIDs.
 
 At the end of Phase 6.2, six backend tests and three mocked provider regression tests passed, and a local Uvicorn process returned HTTP 200 from `/health`. Phase 6.3 adds the [authenticated API](api.md) without adding an event relay, ranking orchestration or webhook dispatch.
+
+Phase 6.4 added migrations 006–008. On the verified project, all eight migration checksums were recorded; the worker login connected over `verify-full` TLS, had no schema-migration SELECT privilege, and had no access to the agent API-key hash column. The live routing tests left the original eight agents intact and removed their generated fixtures and Redis streams. See [routing verification](routing.md) for current end-to-end evidence.

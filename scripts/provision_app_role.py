@@ -1,5 +1,6 @@
-"""Provision the Phase 6.2 login and install its URL in the ignored local .env."""
+"""Provision a restricted application or worker login in the ignored local .env."""
 
+import argparse
 import json
 import os
 import re
@@ -14,12 +15,12 @@ from backend.app.core.config import PROJECT_ENV_FILE, Settings
 from scripts.database_admin import APP_ROLE, PROJECT_REF, DatabaseAdminError, admin_connection, migration_lock
 from scripts.verify_services import LocalSettings
 
-PENDING_FILE = PROJECT_ENV_FILE.with_name(".env.agent-network-app.pending")
+WORKER_ROLE = "agent_network_worker"
 
 
-def check_login(url: str) -> None:
-    checked = Settings(_env_file=None, app_database_url=url)
-    with psycopg.connect(checked.app_database_url.get_secret_value(), connect_timeout=8) as connection:
+def check_login(url: str, role: str, field: str) -> None:
+    checked = Settings(_env_file=None, **{field.lower(): url})
+    with psycopg.connect(getattr(checked, field.lower()).get_secret_value(), connect_timeout=8) as connection:
         connection.read_only = True
         result = connection.execute(
             "SELECT current_user, current_database(), "
@@ -31,18 +32,18 @@ def check_login(url: str) -> None:
             "has_schema_privilege(current_user,'extensions','USAGE')"
         ).fetchone()
         if not connection.pgconn.ssl_in_use or result != (
-            APP_ROLE, "postgres", True, False, False, False, False, True
+            role, "postgres", True, False, False, False, False, True
         ):
             raise DatabaseAdminError("Restricted login connected with unexpected privileges or TLS state.")
 
 
-def install_url(url: str) -> None:
+def install_url(url: str, field: str) -> None:
     original = PROJECT_ENV_FILE.read_bytes()
     text = original.decode("utf-8")
-    line = "APP_DATABASE_URL=" + json.dumps(url)
-    text, count = re.subn(r"(?m)^APP_DATABASE_URL=[^\r\n]*", lambda _: line, text)
+    line = field + "=" + json.dumps(url)
+    text, count = re.subn(rf"(?m)^{field}=[^\r\n]*", lambda _: line, text)
     if count > 1:
-        raise DatabaseAdminError("The local .env contains multiple APP_DATABASE_URL assignments.")
+        raise DatabaseAdminError(f"The local .env contains multiple {field} assignments.")
     if count == 0:
         text = text.rstrip("\r\n") + "\n" + line + "\n"
     with tempfile.NamedTemporaryFile(dir=PROJECT_ENV_FILE.parent, prefix=".env.app-", delete=False) as stream:
@@ -57,55 +58,61 @@ def install_url(url: str) -> None:
             os.unlink(staged)
 
 
-def provision(settings: LocalSettings) -> None:
+def provision(settings: LocalSettings, role_name: str = APP_ROLE) -> None:
+    field = "WORKER_DATABASE_URL" if role_name == WORKER_ROLE else "APP_DATABASE_URL"
+    pending = PROJECT_ENV_FILE.with_name(f".env.{role_name.replace('_', '-')}.pending")
     with admin_connection(settings) as connection, migration_lock(connection):
         role = connection.execute(
             "SELECT rolcanlogin, rolsuper OR rolcreaterole OR rolcreatedb OR rolreplication "
             "OR rolbypassrls OR rolinherit, "
             "EXISTS (SELECT FROM pg_auth_members WHERE member = r.oid) "
-            "FROM pg_roles r WHERE rolname = %s", (APP_ROLE,)
+            "FROM pg_roles r WHERE rolname = %s", (role_name,)
         ).fetchone()
         if role is None or role[1] or role[2]:
             raise DatabaseAdminError("Apply the security migration and verify the restricted role first.")
-        if settings.app_database_url is not None:
-            check_login(settings.app_database_url.get_secret_value())
+        configured = getattr(settings, field.lower())
+        if configured is not None:
+            check_login(configured.get_secret_value(), role_name, field)
             return
-        if not PENDING_FILE.exists():
+        if not pending.exists():
             if role[0]:
                 raise DatabaseAdminError("The login is already enabled. Supply its existing URL or recover the pending URL.")
             password = secrets.token_urlsafe(48)
             admin_url = urlsplit(settings.database_url.get_secret_value())
-            authority = f"{APP_ROLE}.{PROJECT_REF}:{quote(password, safe='')}@{admin_url.hostname}:5432"
+            authority = f"{role_name}.{PROJECT_REF}:{quote(password, safe='')}@{admin_url.hostname}:5432"
             url = urlunsplit(admin_url._replace(netloc=authority))
-            with PENDING_FILE.open("x", encoding="utf-8") as stream:
+            with pending.open("x", encoding="utf-8") as stream:
                 stream.write(url)
-        url = PENDING_FILE.read_text(encoding="utf-8")
+        url = pending.read_text(encoding="utf-8")
         parts = urlsplit(url)
         admin_parts = urlsplit(settings.database_url.get_secret_value())
         if (
-            parts.username != f"{APP_ROLE}.{PROJECT_REF}" or not parts.password
+            parts.username != f"{role_name}.{PROJECT_REF}" or not parts.password
             or (parts.scheme, parts.hostname, parts.port, parts.path, parts.query)
             != (admin_parts.scheme, admin_parts.hostname, admin_parts.port, admin_parts.path, admin_parts.query)
         ):
             raise DatabaseAdminError("The pending login URL does not match the verified pooler settings.")
         if not role[0]:
             verifier = connection.pgconn.encrypt_password(
-                parts.password.encode(), APP_ROLE.encode(), b"scram-sha-256"
+                parts.password.encode(), role_name.encode(), b"scram-sha-256"
             ).decode()
             with connection.transaction():
                 connection.execute(
                     sql.SQL("ALTER ROLE {} LOGIN PASSWORD {}").format(
-                        sql.Identifier(APP_ROLE), sql.Literal(verifier)
+                        sql.Identifier(role_name), sql.Literal(verifier)
                     )
                 )
-        check_login(url)
-        install_url(url)
-        PENDING_FILE.unlink()
+        check_login(url, role_name, field)
+        install_url(url, field)
+        pending.unlink()
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worker", action="store_true", help="Provision the restricted routing worker.")
+    args = parser.parse_args()
     try:
-        provision(LocalSettings())
+        provision(LocalSettings(), WORKER_ROLE if args.worker else APP_ROLE)
     except DatabaseAdminError as error:
         print(error)
         return 1

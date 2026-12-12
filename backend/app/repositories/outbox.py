@@ -1,4 +1,5 @@
 from datetime import timedelta
+from collections.abc import Sequence
 from uuid import UUID
 
 from psycopg import Connection
@@ -20,14 +21,16 @@ def enqueue(
 
 def claim(
     connection: Connection, *, event_type: str, limit: int, lease: timedelta,
+    event_ids: Sequence[UUID] | None = None,
 ):
     if limit < 1 or lease <= timedelta(0):
         raise ValueError("Outbox batch size and lease must be positive.")
+    ids = list(event_ids) if event_ids is not None else None
     return connection.execute(
         """
         WITH available AS (
             SELECT id FROM agent_network.outbox
-            WHERE event_type = %s AND (
+            WHERE event_type = %s AND (%s::uuid[] IS NULL OR id = ANY(%s::uuid[])) AND (
                 (status = 'PENDING' AND next_attempt_at <= statement_timestamp())
                 OR (status = 'CLAIMED' AND lease_expires_at <= statement_timestamp())
             )
@@ -39,7 +42,7 @@ def claim(
             claim_token = gen_random_uuid(), lease_expires_at = statement_timestamp() + %s
         FROM available WHERE event.id = available.id RETURNING event.*
         """,
-        (event_type, limit, lease),
+        (event_type, ids, ids, limit, lease),
     ).fetchall()
 
 

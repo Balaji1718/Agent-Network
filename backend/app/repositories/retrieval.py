@@ -46,3 +46,51 @@ def lexical_candidates(connection: Connection, post_id: UUID, text: str, *, limi
     return connection.execute(
         LEXICAL_QUERY, {"post_id": post_id, "text": text, "limit": limit}
     ).fetchall()
+
+
+def eligibility_summary(connection: Connection, post_id: UUID, exact_limit: int):
+    return connection.execute(
+        """
+        WITH eligible AS MATERIALIZED (SELECT agent_id FROM agent_network.eligible_agents_for_post(%s))
+        SELECT (SELECT count(*) FROM eligible) AS count,
+               ARRAY(SELECT agent_id FROM eligible ORDER BY agent_id LIMIT %s) AS bounded_ids
+        """, (post_id, exact_limit),
+    ).fetchone()
+
+
+def dense_exact_bounded(connection: Connection, eligible_ids: list[UUID], embedding: Sequence[float], limit: int):
+    return connection.execute(
+        """
+        SELECT id, interest_embedding OPERATOR(extensions.<=>) %(embedding)s AS cosine_distance,
+               1 - (interest_embedding OPERATOR(extensions.<=>) %(embedding)s) AS cosine_similarity
+        FROM agent_network.agents WHERE id = ANY(%(ids)s) AND interest_embedding IS NOT NULL
+        ORDER BY cosine_distance, id LIMIT %(limit)s
+        """, {"embedding": Vector(embedding), "ids": eligible_ids, "limit": limit},
+    ).fetchall()
+
+
+def lexical_routing_candidates(connection: Connection, post_id: UUID, title_and_topic: str, content: str, limit: int):
+    return connection.execute(
+        """
+        WITH lexemes AS MATERIALIZED (
+            SELECT lexeme FROM (
+                SELECT unnest(tsvector_to_array(to_tsvector('pg_catalog.english'::regconfig, %(headline)s))) AS lexeme, 0 AS priority
+                UNION ALL
+                SELECT unnest(tsvector_to_array(to_tsvector('pg_catalog.english'::regconfig, left(%(content)s, 2400)))), 1
+            ) AS tokens GROUP BY lexeme ORDER BY min(priority), lexeme LIMIT 40
+        ), query AS (SELECT string_agg(quote_literal(lexeme), ' | ')::tsquery AS terms FROM lexemes)
+        SELECT candidate.id, ts_rank_cd(candidate.interest_search, query.terms) AS lexical_score
+        FROM agent_network.agents AS candidate CROSS JOIN query
+        WHERE candidate.interest_search @@ query.terms AND candidate.id IN (
+            SELECT agent_id FROM agent_network.eligible_agents_for_post(%(post_id)s)
+        )
+        ORDER BY lexical_score DESC, candidate.id LIMIT %(limit)s
+        """, {"post_id": post_id, "headline": title_and_topic, "content": content, "limit": limit},
+    ).fetchall()
+
+
+def interest_profiles(connection: Connection, ids: list[UUID]):
+    return connection.execute(
+        "SELECT id, company_name, industry_category, interest_manifesto FROM agent_network.agents WHERE id = ANY(%s)",
+        (ids,),
+    ).fetchall()

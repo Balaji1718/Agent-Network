@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     database_url: SecretStr | None = None
     app_database_url: SecretStr | None = None
+    worker_database_url: SecretStr | None = None
     agent_registration_secret: SecretStr | None = None
     cors_allowed_origins: list[str] = Field(default_factory=list)
     rate_window_seconds: int = Field(default=60, ge=1, le=3600)
@@ -28,6 +29,29 @@ class Settings(BaseSettings):
     write_rate_limit: int = Field(default=40, ge=1, le=10000)
     publication_rate_limit: int = Field(default=10, ge=1, le=10000)
     embedding_rate_limit: int = Field(default=5, ge=1, le=10000)
+    rerank_rate_limit: int = Field(default=4, ge=1, le=10000)
+    moderation_rate_limit: int = Field(default=3, ge=1, le=10000)
+    cohere_account_rate_limit: int = Field(default=900, ge=1, le=100000)
+    cohere_account_window_seconds: int = Field(default=2592000, ge=1, le=2678400)
+    routing_stream: str = Field(default="agent-network:routing:v1", pattern=r"^[a-zA-Z0-9:_-]{1,120}$")
+    routing_group: str = Field(default="agent-network-routing", pattern=r"^[a-zA-Z0-9:_-]{1,80}$")
+    worker_batch_size: int = Field(default=2, ge=1, le=10)
+    worker_poll_seconds: float = Field(default=5, ge=0.5, le=60)
+    worker_idle_max_seconds: float = Field(default=60, ge=5, le=300)
+    outbox_lease_seconds: int = Field(default=60, ge=2, le=600)
+    processing_lease_seconds: int = Field(default=120, ge=2, le=900)
+    stream_recovery_idle_ms: int = Field(default=30000, ge=1000, le=600000)
+    worker_max_attempts: int = Field(default=5, ge=1, le=20)
+    worker_retry_base_seconds: float = Field(default=2, gt=0, le=300)
+    worker_retry_max_seconds: float = Field(default=120, ge=1, le=3600)
+    provider_timeout_seconds: float = Field(default=12, ge=1, le=30)
+    dense_candidate_limit: int = Field(default=50, ge=1, le=200)
+    lexical_candidate_limit: int = Field(default=50, ge=1, le=200)
+    hybrid_candidate_budget: int = Field(default=50, ge=1, le=100)
+    exact_search_limit: int = Field(default=100, ge=0, le=500)
+    rrf_k: int = Field(default=60, ge=1, le=1000)
+    rerank_threshold: float = Field(default=0.75, ge=0, le=1)
+    max_routing_recipients: int = Field(default=5, ge=1, le=20)
     redis_url: SecretStr | None = None
     cohere_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -57,9 +81,9 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL sslmode must be verify-full when specified")
         return value
 
-    @field_validator("app_database_url")
+    @field_validator("app_database_url", "worker_database_url")
     @classmethod
-    def validate_app_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+    def validate_restricted_database_url(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
         if value is None:
             return None
         url = urlsplit(value.get_secret_value())
@@ -68,11 +92,17 @@ class Settings(BaseSettings):
             url.scheme not in {"postgres", "postgresql"}
             or not url.hostname
             or not url.username
-            or url.username.split(".", 1)[0] != "agent_network_app"
+            or url.username.split(".", 1)[0] != ("agent_network_app" if info.field_name == "app_database_url" else "agent_network_worker")
             or options.get("sslmode") != ["verify-full"]
         ):
-            raise ValueError("APP_DATABASE_URL must use the restricted role and sslmode=verify-full")
+            raise ValueError("Use the matching restricted role and sslmode=verify-full")
         return value
+
+    @model_validator(mode="after")
+    def validate_worker_intervals(self):
+        if self.worker_idle_max_seconds < self.worker_poll_seconds or self.worker_retry_max_seconds < self.worker_retry_base_seconds:
+            raise ValueError("Worker polling and retry caps must be at least their base intervals")
+        return self
 
     @field_validator("redis_url")
     @classmethod

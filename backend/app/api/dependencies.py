@@ -14,6 +14,7 @@ from redis.exceptions import RedisError
 
 from ..core.config import Settings
 from ..core.credentials import TOKEN_FORMAT, registration_matches, token_digest
+from ..core.rate_limit import provider_delay
 from ..repositories.agents import authenticate
 from ..schemas.api import Page, PageQuery
 from .errors import APIError, missing_resource, unauthorized, unavailable
@@ -78,7 +79,10 @@ def enforce_rate_limit(request: Request, bucket: str, subject: str) -> None:
     settings = request.app.state.settings
     limit = getattr(settings, f"{bucket}_rate_limit")
     try:
-        retry_in = limiter.consume(bucket, subject, limit=limit, window=settings.rate_window_seconds)
+        retry_in = (
+            provider_delay(limiter, settings, bucket) if bucket == "embedding"
+            else limiter.consume(bucket, subject, limit=limit, window=settings.rate_window_seconds)
+        )
     except RedisError:
         raise unavailable() from None
     if retry_in:

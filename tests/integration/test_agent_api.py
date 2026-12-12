@@ -128,7 +128,8 @@ def scenario():
                     connection.execute("DELETE FROM agent_network.agent_blocks WHERE blocking_agent_id=ANY(%s)", (ids,))
                     connection.execute("DELETE FROM agent_network.agents WHERE id=ANY(%s)", (ids,))
             keys = [
-                limiter.key("registration", "owner"), limiter.key("embedding", "cohere"), limiter.key("counter", "probe"),
+                limiter.key("registration", "owner"), limiter.key("embedding", "cohere"),
+                limiter.key("cohere_account", "cohere"), limiter.key("counter", "probe"),
             ]
             keys.extend(limiter.key(group, str(agent_id)) for agent_id in ids for group in ("read", "write", "publication"))
             for key in keys:
