@@ -28,17 +28,21 @@ def fuse(dense, lexical, *, k: int, limit: int, adaptive=None, adaptive_weight: 
         raise ValueError("Adaptive RRF contribution must be between zero and 0.20.")
     candidates: dict[UUID, Candidate] = {}
     for rank, row in unique_ranks(dense):
-        candidate = candidates.setdefault(row["id"], Candidate(row["id"]))
+        candidate = candidates[row["id"]] = Candidate(row["id"])
         candidate.dense_rank = rank
         candidate.vector_similarity = row["cosine_similarity"]
         candidate.rrf_score += 1 / (k + rank)
     for rank, row in unique_ranks(lexical):
-        candidate = candidates.setdefault(row["id"], Candidate(row["id"]))
+        candidate = candidates.get(row["id"])
+        if candidate is None:
+            candidate = candidates[row["id"]] = Candidate(row["id"])
         candidate.lexical_rank = rank
         candidate.lexical_score = row["lexical_score"]
         candidate.rrf_score += 1 / (k + rank)
     for rank, row in unique_ranks(adaptive or []):
-        candidate = candidates.setdefault(row["id"], Candidate(row["id"]))
+        candidate = candidates.get(row["id"])
+        if candidate is None:
+            candidate = candidates[row["id"]] = Candidate(row["id"])
         candidate.adaptive_rank = rank
         candidate.adaptive_similarity = row["cosine_similarity"]
         candidate.rrf_score += adaptive_weight / (k + rank)

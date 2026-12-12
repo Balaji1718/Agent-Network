@@ -33,7 +33,7 @@ def _feedback_context(connection: Connection, event_id: UUID):
         """
         SELECT feedback.event_id, feedback.routing_log_id, feedback.kind, feedback.comment_id,
                feedback.created_at AS feedback_created_at,
-               route.target_agent_id, route.status AS route_status,
+               route.target_agent_id, route.status AS route_status, route.notified_at,
                post.id AS post_id, post.topic, post.post_embedding, post.embedding_model AS post_embedding_model,
                post.moderation_status,
                post.expires_at <= statement_timestamp() AS expired,
@@ -128,10 +128,12 @@ def _apply_feedback(connection: Connection, event_id: UUID, settings) -> str:
 
     route_id = context["routing_log_id"]
     kind = context["kind"]
-    if context["feedback_created_at"] < context["preference_profile_updated_at"]:
+    profile_updated_at = context["preference_profile_updated_at"]
+    notification_is_stale = context["notified_at"] is not None and context["notified_at"] < profile_updated_at
+    if notification_is_stale or context["feedback_created_at"] < profile_updated_at:
         _record_event(
             connection, event_id=event_id, routing_id=route_id, disposition="STALE_PROFILE",
-            signal_kind=kind, reason="profile_changed",
+            signal_kind=kind, reason="notification_preceded_profile" if notification_is_stale else "profile_changed",
         )
         return "stale_profile"
     if (
@@ -233,10 +235,14 @@ def process_trust_evidence(connection: Connection, *, limit: int) -> int:
     with connection.transaction():
         events = connection.execute(
             """
-            SELECT event_id, agent_id, evidence_kind
-            FROM agent_network.trust_evidence
-            WHERE applied_at IS NULL
-            ORDER BY agent_id, created_at, event_id
+            SELECT evidence.event_id, evidence.agent_id, evidence.evidence_kind
+            FROM agent_network.trust_evidence AS evidence
+            WHERE evidence.applied_at IS NULL AND NOT EXISTS (
+                SELECT 1 FROM agent_network.trust_evidence AS earlier
+                WHERE earlier.agent_id = evidence.agent_id AND earlier.applied_at IS NULL
+                    AND (earlier.created_at, earlier.event_id) < (evidence.created_at, evidence.event_id)
+            )
+            ORDER BY evidence.agent_id, evidence.created_at, evidence.event_id
             LIMIT %s
             FOR UPDATE SKIP LOCKED
             """,

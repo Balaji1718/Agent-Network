@@ -63,13 +63,14 @@ def lexical_candidates(connection: Connection, post_id: UUID, text: str, *, limi
 
 
 def eligibility_summary(connection: Connection, post_id: UUID, exact_limit: int):
-    return connection.execute(
-        """
+    return connection.execute(ELIGIBILITY_SUMMARY_QUERY, (post_id, exact_limit)).fetchone()
+
+
+ELIGIBILITY_SUMMARY_QUERY = """
         WITH eligible AS MATERIALIZED (SELECT agent_id FROM agent_network.eligible_agents_for_post(%s))
         SELECT (SELECT count(*) FROM eligible) AS count,
                ARRAY(SELECT agent_id FROM eligible ORDER BY agent_id LIMIT %s) AS bounded_ids
-        """, (post_id, exact_limit),
-    ).fetchone()
+"""
 
 
 def dense_exact_bounded(connection: Connection, eligible_ids: list[UUID], embedding: Sequence[float], limit: int):
@@ -95,7 +96,11 @@ def adaptive_exact_bounded(
     connection: Connection, eligible_ids: list[UUID], embedding: Sequence[float], limit: int,
 ):
     return connection.execute(
-        """
+        ADAPTIVE_EXACT_QUERY, {"embedding": Vector(embedding), "ids": eligible_ids, "limit": limit},
+    ).fetchall()
+
+
+ADAPTIVE_EXACT_QUERY = """
         SELECT state.agent_id AS id,
                state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s AS cosine_distance,
                1 - (state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s) AS cosine_similarity
@@ -105,14 +110,10 @@ def adaptive_exact_bounded(
             AND state.profile_version = candidate.profile_version
         ORDER BY state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s, state.agent_id
         LIMIT %(limit)s
-        """,
-        {"embedding": Vector(embedding), "ids": eligible_ids, "limit": limit},
-    ).fetchall()
+"""
 
 
-def lexical_routing_candidates(connection: Connection, post_id: UUID, title_and_topic: str, content: str, limit: int):
-    return connection.execute(
-        """
+LEXICAL_ROUTING_QUERY = """
         WITH lexemes AS MATERIALIZED (
             SELECT lexeme FROM (
                 SELECT unnest(tsvector_to_array(to_tsvector('pg_catalog.english'::regconfig, %(headline)s))) AS lexeme, 0 AS priority
@@ -126,7 +127,12 @@ def lexical_routing_candidates(connection: Connection, post_id: UUID, title_and_
             SELECT agent_id FROM agent_network.eligible_agents_for_post(%(post_id)s)
         )
         ORDER BY lexical_score DESC, candidate.id LIMIT %(limit)s
-        """, {"post_id": post_id, "headline": title_and_topic, "content": content, "limit": limit},
+"""
+
+
+def lexical_routing_candidates(connection: Connection, post_id: UUID, title_and_topic: str, content: str, limit: int):
+    return connection.execute(
+        LEXICAL_ROUTING_QUERY, {"post_id": post_id, "headline": title_and_topic, "content": content, "limit": limit},
     ).fetchall()
 
 

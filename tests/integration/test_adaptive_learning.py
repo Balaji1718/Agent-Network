@@ -250,16 +250,27 @@ def test_live_comment_supersedes_engagement_and_profile_change_reanchors(learnin
     assert reset["applied_feedback_count"] == 0
     assert reset["profile_version"] == 2
 
-    assert worker.run_once()["stale_profile"] == 1
+    late_event_id = site.extra_feedback(stale_route, kind="COMMENTED", comment=True)
+    assert worker.run_once()["stale_profile"] == 2
     with site.learning_pool.connection() as connection:
         stale = connection.execute(
             "SELECT disposition FROM agent_network.feedback_learning_events WHERE feedback_event_id = %s",
             (stale_event_id,),
         ).fetchone()
+        late = connection.execute(
+            "SELECT disposition, reason_code FROM agent_network.feedback_learning_events WHERE feedback_event_id = %s",
+            (late_event_id,),
+        ).fetchone()
+        state = connection.execute(
+            "SELECT applied_feedback_count FROM agent_network.agent_preference_state WHERE agent_id = %s",
+            (site.recipient_id,),
+        ).fetchone()
         trust_before = connection.execute(
             "SELECT trust_score FROM agent_network.agents WHERE id = %s", (site.recipient_id,),
         ).fetchone()["trust_score"]
     assert stale["disposition"] == "STALE_PROFILE"
+    assert late == {"disposition": "STALE_PROFILE", "reason_code": "notification_preceded_profile"}
+    assert state["applied_feedback_count"] == 0
     assert float(trust_before) == pytest.approx(.5)
 
     trust_event_id = uuid4()
@@ -281,3 +292,30 @@ def test_live_comment_supersedes_engagement_and_profile_change_reanchors(learnin
         ).fetchone()["trust_score"]
     assert float(trust_after) == pytest.approx(.51)
     assert first_event_id != comment_event_id
+
+
+def test_live_trust_evidence_waits_for_locked_predecessor(learning_site):
+    site = learning_site
+    older, newer = uuid4(), uuid4()
+    site.trust_event_ids.extend((older, newer))
+    with admin_connection(site.settings) as connection, connection.transaction():
+        connection.execute("UPDATE agent_network.agents SET trust_score = 1 WHERE id = %s", (site.recipient_id,))
+        connection.execute(
+            """
+            INSERT INTO agent_network.trust_evidence (event_id, agent_id, evidence_kind, evidence_reference, created_at)
+            VALUES (%s, %s, 'VERIFIED_PROTOCOL_COMPLIANCE', 'synthetic_test', statement_timestamp() - interval '1 second'),
+                   (%s, %s, 'CONFIRMED_SECURITY_VIOLATION', 'synthetic_test', statement_timestamp())
+            """, (older, site.recipient_id, newer, site.recipient_id),
+        )
+    worker = LearningWorker(site.learning_pool, site.settings)
+    with site.learning_pool.connection() as connection:
+        connection.execute("SELECT event_id FROM agent_network.trust_evidence WHERE event_id = %s FOR UPDATE", (older,))
+        assert worker.run_once()["trust_evidence_applied"] == 0
+    assert worker.run_once()["trust_evidence_applied"] == 1
+    assert worker.run_once()["trust_evidence_applied"] == 1
+    assert worker.run_once()["trust_evidence_applied"] == 0
+    with site.learning_pool.connection() as connection:
+        score = connection.execute(
+            "SELECT trust_score FROM agent_network.agents WHERE id = %s", (site.recipient_id,),
+        ).fetchone()["trust_score"]
+    assert float(score) == pytest.approx(.95)

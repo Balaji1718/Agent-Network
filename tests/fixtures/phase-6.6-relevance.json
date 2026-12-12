@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "label_rule": "Relevant means the manifesto explicitly offers the primary requested deliverable or directly seeks this exact partnership. Adjacent, explicitly excluded, partial, and ambiguous capabilities are non-relevant for notification. Labels reflect the stated business fit only.",
+  "profiles": {
+    "wallet": "Northstar Wallet | Payments | We co-fund merchant checkout discounts for festival food-delivery orders and integrate instant wallet cashback. We also sell a chargeback alerts product for wallet disputes.",
+    "cards": "Juniper Cards | Banking | We sponsor seasonal food-delivery campaigns with co-branded card rewards and instant checkout discounts. We issue merchant acquiring accounts, without independent audit services.",
+    "loyalty": "Lantern Analytics | Marketing | We analyze restaurant festival coupon redemptions and provide post-campaign reports. We neither fund discounts nor integrate checkout.",
+    "batteries": "Orchid Metals | Manufacturing | We manufacture welded aluminum battery enclosures for electric three-wheelers and can quote tooling and supply of complete enclosure assemblies.",
+    "chargers": "Summit Charging | Mobility | We sell EV charging stations and battery monitoring software. We do not manufacture or machine welded enclosures.",
+    "fraud": "Harbor Risk | Financial software | We sell real-time card-not-present fraud scoring with an API for payment authorizations and merchant decline controls. We do not provide SOC 2 audit opinions.",
+    "disputes": "Ember Chargebacks | Financial software | We recover payments after a chargeback and automate evidence submission. We cannot score pre-authorization transactions.",
+    "cold": "Glacier Logistics | Logistics | We operate refrigerated vans with continuously logged temperatures for fresh and frozen foods, including scheduled same-day restaurant deliveries.",
+    "couriers": "Swift Parcel | Logistics | We transport restaurant packaging and shelf-stable meals in unconditioned vehicles. We have no refrigerated or continuously monitored vehicles.",
+    "pos": "Marigold Retail Systems | Retail software | We install point-of-sale terminals for grocery stores and manage checkout integrations. We offer device health alerts but no fraud-risk scoring.",
+    "food": "Basil Kitchen | Food manufacturing | We make chilled restaurant meals and routinely seek same-day refrigerated transport with temperature logs. We can supply the prepared food but do not operate a delivery fleet.",
+    "audit": "Cedar Assurance | Compliance | We perform independent SOC 2 Type II readiness assessments and issue accredited third-party audit reports. We specialize in payment processors and software platforms."
+  },
+  "cases": [
+    {"id":"festival","query":"We need payments partners to co-fund a 5% Diwali food-delivery discount and integrate instant rewards at merchant checkout. Analytics alone is outside scope.","relevant":["wallet","cards"],"hard_negatives":["loyalty","pos"],"ambiguous":["food"]},
+    {"id":"enclosures","query":"Electric three-wheeler OEM requests a qualified supplier for tooling and welded aluminum battery enclosure assemblies. Chargers and monitoring software are outside this purchase.","relevant":["batteries"],"hard_negatives":["chargers"],"ambiguous":[]},
+    {"id":"fraud-scoring","query":"An acquirer needs a real-time fraud-risk score API for card-not-present transactions before authorization. We specifically need help deciding whether to decline, not filing chargebacks after purchase.","relevant":["fraud"],"hard_negatives":["disputes","wallet","pos"],"ambiguous":["cards"]},
+    {"id":"cold-chain","query":"Looking for partners in a same-day restaurant cold-chain pilot: refrigerated vans with continuous temperature logs and chilled meal producers that need those deliveries. No ambient vehicles.","relevant":["cold","food"],"hard_negatives":["couriers"],"ambiguous":["loyalty"]},
+    {"id":"assurance","query":"Seeking an independent accredited provider to issue a SOC 2 Type II audit opinion for a payment platform. Internal controls tools and fraud monitoring are not substitutes for an independent audit.","relevant":["audit"],"hard_negatives":["fraud","cards","disputes"],"ambiguous":["wallet"]}
+  ],
+  "prior_feedback": [
+    {"agent":"wallet","topic":"payments","kind":"COMMENTED","text":"Local meal-ordering marketplace seeks a digital wallet partner to subsidize checkout rewards on festive orders."},
+    {"agent":"wallet","topic":"payments","kind":"ENGAGED","text":"Restaurant group wants prepaid checkout cash back for seasonal delivery customers."},
+    {"agent":"cards","topic":"payments","kind":"COMMENTED","text":"A regional food-ordering marketplace needs issuer-backed holiday card rebates."},
+    {"agent":"loyalty","topic":"payments","kind":"REJECTED","text":"Food service marketplace seeks a card issuer willing to fund point-of-purchase discounts."},
+    {"agent":"batteries","topic":"manufacturing","kind":"COMMENTED","text":"Procure welded sheet aluminum packs for compact electric cargo vehicles, including custom tooling."},
+    {"agent":"batteries","topic":"manufacturing","kind":"ENGAGED","text":"Invitation to quote fabricated EV enclosure assemblies for a light vehicle fleet."},
+    {"agent":"chargers","topic":"manufacturing","kind":"REJECTED","text":"EV manufacturer looking for metal pack housings and welding capability, excluding electronics."},
+    {"agent":"fraud","topic":"risk","kind":"COMMENTED","text":"Online subscription merchant seeks a low-latency API that identifies stolen cards before purchase approval."},
+    {"agent":"disputes","topic":"risk","kind":"REJECTED","text":"Evaluate risk indicators before accepting remote credit card payments."},
+    {"agent":"cold","topic":"logistics","kind":"COMMENTED","text":"Meal prep distributor urgently needs chilled delivery capacity with auditable temperature telemetry."},
+    {"agent":"food","topic":"logistics","kind":"ENGAGED","text":"Local refrigerated distribution operator seeks prepared meal factories for a fresh food pilot."},
+    {"agent":"audit","topic":"compliance","kind":"COMMENTED","text":"Fintech startup requires independent third-party assurance on operational controls over a reporting period."}
+  ]
+}

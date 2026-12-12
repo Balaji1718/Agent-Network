@@ -136,15 +136,13 @@ class RoutingWorker:
                     )
                 if settings.adaptive_routing_enabled and settings.learning_max_adaptive_contribution > 0:
                     with measure(result.timings, "adaptive"):
-                        adaptive = retrieval.adaptive_candidates(
-                            connection, post_id, embedding, limit=settings.adaptive_candidate_limit,
-                        )
-                        if (
-                            result.eligible_count <= settings.exact_search_limit
-                            and len(adaptive) < min(result.eligible_count, settings.adaptive_candidate_limit)
-                        ):
+                        if result.eligible_count <= settings.exact_search_limit:
                             adaptive = retrieval.adaptive_exact_bounded(
                                 connection, eligibility["bounded_ids"], embedding, settings.adaptive_candidate_limit,
+                            )
+                        else:
+                            adaptive = retrieval.adaptive_candidates(
+                                connection, post_id, embedding, limit=settings.adaptive_candidate_limit,
                             )
                     adaptive.sort(key=lambda row: (row["cosine_distance"], row["id"]))
             result.dense = [row["id"] for row in dense]

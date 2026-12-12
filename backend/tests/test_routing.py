@@ -8,11 +8,13 @@ import httpx
 import pytest
 
 from app.core.config import Settings
+from app.repositories import retrieval, routing, routing_events
 from app.services import routing_providers as provider_module
 from app.services.ranking import fuse, ranked_matches
 from app.services.routing_providers import RoutingProviders, parse_rerank, parse_vector, retry_after_seconds
 from app.workers.events import Failure, measure
 from app.workers import worker_runner
+from app.workers.routing_worker import RoutingWorker
 
 
 def uid(number):
@@ -34,6 +36,50 @@ def test_empty_single_list_and_top_fifty():
     assert fuse([], [{"id": uid(1), "lexical_score": 1}], k=60, limit=50)[0].lexical_rank == 1
     dense = [{"id": uid(n), "cosine_similarity": .1} for n in range(1, 81)]
     assert [row.agent_id for row in fuse(dense, [], k=60, limit=50)] == [uid(n) for n in range(1, 51)]
+
+
+@pytest.mark.parametrize("enabled,count,expected", [(False, 20, []), (True, 100, ["exact"]), (True, 101, ["ann"])])
+def test_routing_worker_selects_at_most_one_adaptive_path(monkeypatch, enabled, count, expected):
+    settings = Settings(_env_file=None, adaptive_routing_enabled=enabled)
+    connection = SimpleNamespace(transaction=nullcontext)
+    pool = SimpleNamespace(connection=lambda: nullcontext(connection))
+    recipient, post_id = uid(1), uid(2)
+    embedding = [1.0] + [0.0] * 1535
+    post = {"id": post_id, "title": "Fixture", "topic": "payments", "content": "Payment partnership",
+            "moderation_status": "APPROVED", "expired": False, "publisher_eligible": True,
+            "post_embedding": embedding, "embedding_model": settings.embedding_model}
+    dense_row = {"id": recipient, "cosine_distance": 0.5, "cosine_similarity": 0.5}
+    calls = []
+
+    def exact(conn, ids, vector, limit):
+        assert (conn, ids, vector, limit) == (connection, [recipient], embedding, settings.adaptive_candidate_limit)
+        calls.append("exact")
+        return [dense_row]
+
+    def ann(conn, post_key, vector, *, limit):
+        assert (conn, post_key, vector, limit) == (connection, post_id, embedding, settings.adaptive_candidate_limit)
+        calls.append("ann")
+        return [dense_row]
+
+    worker = RoutingWorker(pool, SimpleNamespace(), settings)
+    monkeypatch.setattr(worker, "start", lambda *args: (post, None))
+    monkeypatch.setattr(retrieval, "eligibility_summary", lambda *args: {"count": count, "bounded_ids": [recipient]})
+    monkeypatch.setattr(retrieval, "dense_candidates", lambda *args, **kwargs: [])
+    monkeypatch.setattr(retrieval, "dense_exact_bounded", lambda *args: [])
+    monkeypatch.setattr(retrieval, "lexical_routing_candidates", lambda *args: [])
+    monkeypatch.setattr(retrieval, "adaptive_exact_bounded", exact)
+    monkeypatch.setattr(retrieval, "adaptive_candidates", ann)
+    monkeypatch.setattr(retrieval, "interest_profiles", lambda *args: [])
+    monkeypatch.setattr(routing, "source_post", lambda *args, **kwargs: post)
+    monkeypatch.setattr(routing, "queue_recipients", lambda *args: [])
+    monkeypatch.setattr(routing, "set_processing", lambda *args: True)
+    monkeypatch.setattr(routing_events, "lock_claim", lambda *args: None)
+    monkeypatch.setattr(routing_events, "finish", lambda *args, **kwargs: None)
+
+    result = worker.process({"event_id": uid(3), "claim_token": uid(4), "attempt_count": 1})
+    assert result.outcome == "processed"
+    assert calls == expected
+    assert result.adaptive == result.hybrid == ([recipient] if enabled else [])
 
 
 def test_rerank_mapping_threshold_and_deterministic_ties():

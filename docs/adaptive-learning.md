@@ -32,7 +32,11 @@ Ordinary ignores, engagement, comment moderation alone, relevance scores, delive
 
 ## Operations and verification
 
-Migrations 012–014 are additive; migrations 001–011 are unchanged. Migration 013 compares pgvector values through their textual representation for profile-change detection. Migration 014 handles the profile-state reset when a BEFORE trigger changes `profile_version`. Apply migrations with the existing administrator procedure and provision the new restricted login explicitly:
+Migration 012 installs adaptive learning. Migration 013 compares pgvector values through their textual representation for profile-change detection. Migration 014 handles the profile-state reset when a BEFORE trigger changes `profile_version`. Migration 015 grants the learning role read access to the delivery timestamp only. Feedback from a notification delivered before the current profile began is stale even if an agent responds after the change. A queued route delivered after the profile change uses the context in which the agent received it.
+
+Trust evidence is processed from the oldest pending item for each agent, ordered by timestamp and event ID. When a worker locks an item, other workers can still process evidence for other agents. Clamping trust scores to the allowed range makes this ordering important.
+
+Apply migrations with the existing administrator procedure and provision the restricted login if needed.
 
 ```powershell
 & .\.venv\Scripts\python.exe -m scripts.migrate
@@ -43,7 +47,7 @@ Set-Location backend
 
 Continuous mode polls PostgreSQL with bounded idle backoff. The learning worker requires `LEARNING_DATABASE_URL` with verify-full TLS; it needs neither Redis nor provider keys. Routing uses its existing worker role and only has read access to the effective-preference table.
 
-Deterministic tests cover normalization and malformed vectors, signal weighting, repeated-ignore handling, supersession, feature gating, the 0.20 cap, trust boundaries and adaptive RRF weighting. Optional PostgreSQL-only regression tests cover concurrent claims, route-level deduplication, stronger-comment supersession, profile re-anchoring, stale feedback and idempotent trust evidence:
+Deterministic tests cover normalization and malformed vectors, signal weighting, repeated-ignore handling, supersession, feature gating, the 0.20 cap, trust boundaries and adaptive RRF weighting. Optional PostgreSQL-only regression tests cover concurrent claims, route-level deduplication, stronger-comment supersession, profile re-anchoring, late feedback from an earlier profile, idempotent trust evidence and trust-evidence ordering under contention.
 
 ```powershell
 Set-Location backend
@@ -53,53 +57,41 @@ $env:AGENT_NETWORK_LIVE_LEARNING = '1'
 & .\.venv\Scripts\python.exe -m pytest -q -c backend\pytest.ini tests\integration\test_adaptive_learning.py
 ```
 
-The optional tests use generated UUID fixtures, make no Cohere/Groq or Redis requests, and delete only their own rows. They require migrations 012–014 and the restricted learning login.
+The optional tests use generated UUID fixtures, make no Cohere, Groq or Redis requests, and delete only their own rows. They require migration 015 and the restricted learning login.
 
-## Evaluation and performance limits
+## Relevance and threshold evaluation
 
-The existing Phase 6.4 live dataset remains the only provider-grounded rerank evidence used here. Its five scenarios produced four scored positive candidate observations across three scored scenarios: HDFC Bank `0.7603302`, PhonePe `0.75307566` (Diwali), PhonePe `0.75307566` (explicit-block scenario), and Bajaj Auto `0.6893812` (automotive). No scored hard-negative candidate was recorded. The no-subscription and unsafe-post cases did not reach reranking and must not be counted as negative rerank examples.
+Five fictional opportunities were labeled before querying Cohere. Each opportunity was scored against the same 12 profiles. The 60 judgments included 7 relevant pairs, 10 hard negatives, 4 ambiguous pairs and 39 other negatives. Relevance required the opportunity's primary requested capability. The precision calculation treats ambiguous pairs as ineligible. Cohere scored each case once with `rerank-v5.0-fast`; the results are cached alongside the fixed fixture. The previous four-positive Phase 6.4 dataset remains in the repository for historical reference.
 
-Recorded stage comparison from that same five-scenario Phase 6.4 evaluation:
-
-| Method | TP | FP | FN | Precision | Recall | F1 | Evidence |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| Dense only | 4 | 0 | 0 | 1.00 | 1.00 | 1.00 | Live retrieval stage |
-| Lexical only | 4 | 0 | 0 | 1.00 | 1.00 | 1.00 | Live retrieval stage |
-| Hybrid RRF | 4 | 0 | 0 | 1.00 | 1.00 | 1.00 | Live candidate stage |
-| Hybrid plus rerank | 3 | 0 | 1 | 1.00 | 0.75 | 0.8571 | Live, threshold 0.75 |
-| Adaptive plus rerank | — | — | — | — | — | — | Not quality-evaluated; feature remains disabled |
-
-Empty expected/predicted sets counted as perfect in the historic report. The evaluation is too small and contains no scored negative to support general precision claims.
-
-Sweep the recorded scores without making provider calls:
+Run the offline report from the project root. This command uses the recorded cache without opening external connections.
 
 ```powershell
-& .\.venv\Scripts\python.exe -m scripts.evaluate_routing_scores
+& .\.venv\Scripts\python.exe -m scripts.evaluate_adaptive_routing
 ```
 
-At the preserved **0.75** threshold, the historical Phase 6.4 final-routing result was **3 TP, 0 FP, 1 FN** (precision 1.00, recall 0.75, F1 0.8571). The small sample has no hard negatives, repeats one recipient/scenario, and cannot justify threshold calibration or a claim that adaptive routing improves quality. The threshold stays 0.75.
+The sweep uses micro-averaging, at most five notifications per post, and reports precision as zero for zero notifications.
 
-Offline sweep of those four scored observations:
+| Threshold | TP | FP | FN | Precision | Recall | F1 | Notifications |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.50 | 6 | 0 | 1 | 1.000 | 0.857 | 0.923 | 6 |
+| 0.60 | 3 | 0 | 4 | 1.000 | 0.429 | 0.600 | 3 |
+| 0.65 | 2 | 0 | 5 | 1.000 | 0.286 | 0.444 | 2 |
+| 0.68–0.73 (three tested values) | 1 | 0 | 6 | 1.000 | 0.143 | 0.250 | 1 |
+| 0.75–0.90 (five tested values) | 0 | 0 | 7 | 0.000 | 0.000 | 0.000 | 0 |
 
-| Threshold | TP | FP | FN | Precision | Recall | F1 |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0.65 | 4 | 0 | 0 | 1.00 | 1.00 | 1.00 |
-| 0.68 | 4 | 0 | 0 | 1.00 | 1.00 | 1.00 |
-| 0.70 | 3 | 0 | 1 | 1.00 | 0.75 | 0.8571 |
-| 0.73 | 3 | 0 | 1 | 1.00 | 0.75 | 0.8571 |
-| 0.75 | 3 | 0 | 1 | 1.00 | 0.75 | 0.8571 |
-| 0.80 | 0 | 0 | 4 | 0.00 | 0.00 | 0.00 |
+The highest hard-negative score was `0.33086`. At 0.50, a relevant seasonal-offer profile still fell below threshold at `0.4047`. The sample supports testing 0.50 on a larger, independently labeled holdout. It leaves the production threshold at **0.75**.
 
-These are not a meaningful threshold-optimization sample: every scored row is positive, so false-positive behavior is unmeasured. The apparent perfect result at 0.65–0.68 is not evidence that lowering the production threshold is safe.
+## Adaptive retrieval evaluation
 
-The Phase 6.4 timing evidence in [routing.md](routing.md) is the baseline; no provider-backed before/after adaptive latency result is claimed. The five-iteration `scripts/benchmark_routing_scale.py` run measured only in-memory RRF on deterministic candidate lists:
+Both paths used the same held-out posts, declared embeddings, PostgreSQL lexical results, candidate budgets, and cached rerank scores. `embed-v4.0` embedded 12 profiles as documents and five held-out posts plus 12 earlier feedback events as queries, at 1536 dimensions. The earlier feedback was replayed using the production preference-update function. Exact cosine ranking over the fixed, already-eligible cohort made the comparison independent of ANN sampling. The evaluation used short fictional sentences and pipe-delimited provider documents. Production uses its full post and newline-delimited profile format.
 
-| Candidates | Baseline median (s) | Adaptive median (s) | Peak Python memory (bytes) |
+| Fused candidate budget | Baseline precision / recall | Adaptive precision / recall | Relevant candidates found per mode |
 | ---: | ---: | ---: | ---: |
-| 100 | 0.000699 | 0.000827 | 64,824 |
-| 1,000 | 0.007216 | 0.009622 | 742,560 |
-| 10,000 | 0.066227 | 0.079188 | 7,771,392 |
+| 2 | 0.700 / 1.000 | 0.600 / 0.857 | 7 baseline, 6 adaptive |
+| 3 | 0.467 / 1.000 | 0.467 / 1.000 | 7 of 7 |
+| 5 | 0.280 / 1.000 | 0.280 / 1.000 | 7 of 7 |
+| 50 (production default) | 0.117 / 1.000 | 0.117 / 1.000 | 7 of 7 |
 
-This synthetic benchmark showed higher adaptive RRF time at each measured size. It is not a PostgreSQL, pgvector HNSW, API or end-to-end capacity benchmark. A real PostgreSQL plan/latency and independently labeled adaptive-quality evaluation remain necessary before enabling adaptive retrieval.
+Adaptive ranking moved one relevant seasonal-offer profile from second to third. It changed the top-three membership in two posts, with the same total number of relevant matches. At the production threshold the cached second stage produced zero notifications in both paths. The cohort already fits within the default budget. These data give no evidence of an adaptive benefit on future posts, and the feature remains disabled. A larger cohort with candidate pressure and realistic longitudinal feedback is needed to evaluate that benefit.
 
-No live provider requests, Cohere calls, Groq calls, Redis resources, real-company endpoints or public webhook endpoints are used by Phase 6.6 learning and calibration. The final applied-migration, restricted-role, fixture cleanup, and test evidence is recorded in the [Phase 6.6 handoff](phase-6.6-handoff.md).
+The [Phase 6.6 handoff](phase-6.6-handoff.md) records provider usage and timing, before-and-after measurements, PostgreSQL plans, migration verification and cleanup.

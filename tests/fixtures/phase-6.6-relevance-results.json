@@ -1,0 +1,442 @@
+{
+  "dataset_sha256": "afa85141a69b81127d8bfb65b405bc839203bfe0eab72b93a762c6aee1f3f495",
+  "rerank": {
+    "festival": {
+      "scores": {
+        "wallet": 0.5106381,
+        "cards": 0.40467864,
+        "loyalty": 0.2973519,
+        "batteries": 0.0017218482,
+        "chargers": 0.0033589862,
+        "fraud": 0.045204673,
+        "disputes": 0.026983356,
+        "cold": 0.025861528,
+        "couriers": 0.013207661,
+        "pos": 0.11333971,
+        "food": 0.011451737,
+        "audit": 0.03255577
+      },
+      "seconds": 3.0263832000200637
+    },
+    "enclosures": {
+      "scores": {
+        "wallet": 0.0009216619,
+        "cards": 0.0009014768,
+        "loyalty": 0.00085838104,
+        "batteries": 0.6753654,
+        "chargers": 0.3233907,
+        "fraud": 0.0012580305,
+        "disputes": 0.0013339962,
+        "cold": 0.0016401198,
+        "couriers": 0.0021499086,
+        "pos": 0.0026704876,
+        "food": 0.0016178271,
+        "audit": 0.0023631454
+      },
+      "seconds": 1.226747799984878
+    },
+    "fraud-scoring": {
+      "scores": {
+        "wallet": 0.035812944,
+        "cards": 0.011198631,
+        "loyalty": 0.007458698,
+        "batteries": 0.0011918532,
+        "chargers": 0.0020522175,
+        "fraud": 0.58766305,
+        "disputes": 0.33086,
+        "cold": 0.0016093687,
+        "couriers": 0.0015112127,
+        "pos": 0.06240815,
+        "food": 0.0014807816,
+        "audit": 0.03790592
+      },
+      "seconds": 1.097248700010823
+    },
+    "cold-chain": {
+      "scores": {
+        "wallet": 0.0049704993,
+        "cards": 0.00963195,
+        "loyalty": 0.0023610203,
+        "batteries": 0.0014331001,
+        "chargers": 0.0030431198,
+        "fraud": 0.0010894419,
+        "disputes": 0.001007715,
+        "cold": 0.51740056,
+        "couriers": 0.27098897,
+        "pos": 0.0034434095,
+        "food": 0.611957,
+        "audit": 0.0016220302
+      },
+      "seconds": 1.2056164999958128
+    },
+    "assurance": {
+      "scores": {
+        "wallet": 0.0074354326,
+        "cards": 0.04114446,
+        "loyalty": 0.0018657722,
+        "batteries": 0.0010304496,
+        "chargers": 0.0011847877,
+        "fraud": 0.19093233,
+        "disputes": 0.014679062,
+        "cold": 0.0011773328,
+        "couriers": 0.0014096186,
+        "pos": 0.009640697,
+        "food": 0.001272058,
+        "audit": 0.7344177
+      },
+      "seconds": 55.34552669999539
+    }
+  },
+  "retrieval": {
+    "festival": {
+      "baseline": [
+        "wallet",
+        "cards",
+        "loyalty",
+        "pos",
+        "fraud",
+        "food",
+        "disputes",
+        "cold",
+        "audit",
+        "couriers",
+        "chargers",
+        "batteries"
+      ],
+      "adaptive": [
+        "wallet",
+        "loyalty",
+        "cards",
+        "fraud",
+        "food",
+        "disputes",
+        "cold",
+        "audit",
+        "pos",
+        "chargers",
+        "batteries",
+        "couriers"
+      ],
+      "dense": [
+        "wallet",
+        "loyalty",
+        "cards",
+        "pos",
+        "fraud",
+        "disputes",
+        "couriers",
+        "cold",
+        "food",
+        "audit",
+        "chargers",
+        "batteries"
+      ],
+      "lexical": [
+        "wallet",
+        "cards",
+        "loyalty",
+        "food",
+        "pos",
+        "fraud",
+        "cold",
+        "disputes",
+        "audit"
+      ],
+      "learned_dense": [
+        "wallet",
+        "loyalty",
+        "cards",
+        "fraud",
+        "disputes",
+        "cold",
+        "food",
+        "audit",
+        "chargers",
+        "batteries"
+      ]
+    },
+    "enclosures": {
+      "baseline": [
+        "batteries",
+        "chargers",
+        "disputes",
+        "couriers",
+        "fraud",
+        "audit",
+        "pos",
+        "wallet",
+        "food",
+        "loyalty",
+        "cold",
+        "cards"
+      ],
+      "adaptive": [
+        "batteries",
+        "chargers",
+        "disputes",
+        "fraud",
+        "audit",
+        "couriers",
+        "pos",
+        "wallet",
+        "food",
+        "loyalty",
+        "cold",
+        "cards"
+      ],
+      "dense": [
+        "batteries",
+        "chargers",
+        "disputes",
+        "fraud",
+        "couriers",
+        "pos",
+        "audit",
+        "wallet",
+        "food",
+        "loyalty",
+        "cold",
+        "cards"
+      ],
+      "lexical": [
+        "batteries",
+        "chargers",
+        "couriers",
+        "audit",
+        "disputes",
+        "pos",
+        "fraud"
+      ],
+      "learned_dense": [
+        "batteries",
+        "chargers",
+        "disputes",
+        "fraud",
+        "audit",
+        "wallet",
+        "food",
+        "loyalty",
+        "cold",
+        "cards"
+      ]
+    },
+    "fraud-scoring": {
+      "baseline": [
+        "fraud",
+        "disputes",
+        "pos",
+        "cards",
+        "wallet",
+        "loyalty",
+        "audit",
+        "chargers",
+        "couriers",
+        "food",
+        "cold",
+        "batteries"
+      ],
+      "adaptive": [
+        "fraud",
+        "disputes",
+        "wallet",
+        "cards",
+        "pos",
+        "loyalty",
+        "audit",
+        "chargers",
+        "food",
+        "cold",
+        "batteries",
+        "couriers"
+      ],
+      "dense": [
+        "fraud",
+        "disputes",
+        "pos",
+        "wallet",
+        "cards",
+        "loyalty",
+        "audit",
+        "chargers",
+        "couriers",
+        "food",
+        "cold",
+        "batteries"
+      ],
+      "lexical": [
+        "fraud",
+        "disputes",
+        "pos",
+        "cards",
+        "wallet"
+      ],
+      "learned_dense": [
+        "fraud",
+        "disputes",
+        "wallet",
+        "cards",
+        "loyalty",
+        "audit",
+        "chargers",
+        "food",
+        "cold",
+        "batteries"
+      ]
+    },
+    "cold-chain": {
+      "baseline": [
+        "food",
+        "cold",
+        "couriers",
+        "cards",
+        "loyalty",
+        "wallet",
+        "pos",
+        "batteries",
+        "chargers",
+        "fraud",
+        "disputes",
+        "audit"
+      ],
+      "adaptive": [
+        "cold",
+        "food",
+        "cards",
+        "loyalty",
+        "wallet",
+        "couriers",
+        "batteries",
+        "chargers",
+        "fraud",
+        "disputes",
+        "audit",
+        "pos"
+      ],
+      "dense": [
+        "cold",
+        "food",
+        "couriers",
+        "cards",
+        "loyalty",
+        "pos",
+        "wallet",
+        "batteries",
+        "chargers",
+        "fraud",
+        "disputes",
+        "audit"
+      ],
+      "lexical": [
+        "food",
+        "cold",
+        "couriers",
+        "cards",
+        "wallet",
+        "loyalty"
+      ],
+      "learned_dense": [
+        "cold",
+        "food",
+        "cards",
+        "loyalty",
+        "wallet",
+        "batteries",
+        "chargers",
+        "fraud",
+        "disputes",
+        "audit"
+      ]
+    },
+    "assurance": {
+      "baseline": [
+        "audit",
+        "fraud",
+        "cards",
+        "disputes",
+        "chargers",
+        "pos",
+        "batteries",
+        "couriers",
+        "wallet",
+        "loyalty",
+        "food",
+        "cold"
+      ],
+      "adaptive": [
+        "audit",
+        "fraud",
+        "cards",
+        "disputes",
+        "chargers",
+        "batteries",
+        "wallet",
+        "loyalty",
+        "food",
+        "pos",
+        "couriers",
+        "cold"
+      ],
+      "dense": [
+        "audit",
+        "fraud",
+        "cards",
+        "pos",
+        "disputes",
+        "wallet",
+        "chargers",
+        "loyalty",
+        "couriers",
+        "batteries",
+        "food",
+        "cold"
+      ],
+      "lexical": [
+        "audit",
+        "fraud",
+        "cards",
+        "chargers",
+        "disputes",
+        "batteries",
+        "couriers",
+        "pos",
+        "loyalty",
+        "food",
+        "wallet"
+      ],
+      "learned_dense": [
+        "audit",
+        "fraud",
+        "cards",
+        "disputes",
+        "wallet",
+        "chargers",
+        "loyalty",
+        "batteries",
+        "food",
+        "cold"
+      ]
+    }
+  },
+  "embedding_seconds": {
+    "documents": 1.416445000009844,
+    "queries_and_history": 1.2919671999989077
+  },
+  "models": {
+    "reranker": "rerank-v5.0-fast",
+    "embedding": "embed-v4.0"
+  },
+  "learned_weights": {
+    "wallet": 0.07500000000000001,
+    "cards": 0.05,
+    "loyalty": 0.02,
+    "batteries": 0.07500000000000001,
+    "chargers": 0.02,
+    "fraud": 0.05,
+    "disputes": 0.02,
+    "cold": 0.05,
+    "couriers": 0.0,
+    "pos": 0.0,
+    "food": 0.025,
+    "audit": 0.05
+  }
+}
