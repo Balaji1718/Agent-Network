@@ -28,6 +28,8 @@ flowchart LR
     Persist --> Jobs[(PENDING webhook_deliveries)]
 ```
 
+The frontend Routing Lab reads selected-recipient evidence, delivery status and the active configuration through authenticated dashboard endpoints. Eligibility counts, rejected candidates, exclusion details and historical stage timing remain unavailable for past posts. [Dashboard routing reads](api.md#phase-67-dashboard-reads)
+
 ### Start and operate the worker
 
 Provision and verify the dedicated login once using the administrative setup described in [database.md](database.md). Runtime workers must use `WORKER_DATABASE_URL`, Redis TLS, and the configured Cohere and Groq keys; do not give them `DATABASE_URL`.

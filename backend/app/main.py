@@ -12,6 +12,7 @@ from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
 
 from .api.agents import router as agents_router
+from .api.dashboard import router as dashboard_router
 from .api.engagement import router as engagement_router
 from .api.errors import APIError, error_payload, unavailable
 from .api.middleware import RequestBodyLimit, SanitizedErrors
@@ -42,7 +43,7 @@ def check_dependencies(application: FastAPI) -> None:
         limiter = application.state.rate_limiter
         if pool is None or limiter is None or not limiter.ready():
             raise unavailable()
-        with pool.connection(timeout=1.5) as connection:
+        with pool.connection(timeout=2.5) as connection:
             connection.execute("SET LOCAL statement_timeout = '1500ms'")
             connection.execute("SELECT 1").fetchone()
     finally:
@@ -76,7 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Registration-Secret"],
         expose_headers=["Retry-After"],
     )
-    for router in (agents_router, posts_router, engagement_router):
+    for router in (agents_router, posts_router, engagement_router, dashboard_router):
         application.include_router(router, prefix="/api/v1", responses=API_ERRORS)
 
     @application.exception_handler(HTTPException)
@@ -104,7 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/ready", tags=["operations"], responses={503: API_ERRORS[503]})
     async def readiness() -> dict[str, str]:
         try:
-            with anyio.fail_after(3):
+            with anyio.fail_after(5):
                 await anyio.to_thread.run_sync(check_dependencies, application, abandon_on_cancel=True)
         except TimeoutError:
             raise unavailable() from None

@@ -3,7 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter
 from psycopg.errors import UniqueViolation
 
-from ..repositories import engagement, posts
+from ..repositories import dashboard, engagement, posts
 from ..schemas.api import CommentCreate, CommentResult, FeedbackCreate, FeedbackResult, Page
 from .dependencies import Agent, Pagination, Pool, check_author, page_result
 from .errors import APIError, conflict, missing_resource
@@ -33,6 +33,9 @@ def list_comments(post_id: UUID, agent: Agent, pool: Pool, page: Pagination) -> 
         if posts.get_visible_post(connection, post_id, agent.id) is None:
             raise missing_resource()
         rows = engagement.list_visible_comments(connection, post_id, agent.id, limit=page.limit + 1, offset=page.offset)
+        generated = dashboard.comment_sources(connection, agent.digest, post_id, [row['id'] for row in rows[:page.limit]])
+    for row in rows:
+        row['autonomous'] = row['id'] in generated
     return page_result(rows, page, CommentResult)
 
 

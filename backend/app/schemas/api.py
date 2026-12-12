@@ -180,6 +180,7 @@ class CommentResult(BaseModel):
     content: str
     moderation_status: ModerationStatus
     created_at: AwareDatetime
+    autonomous: bool = False
 
 
 class FeedbackCreate(WriteBody):

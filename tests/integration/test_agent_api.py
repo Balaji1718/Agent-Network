@@ -120,6 +120,9 @@ def scenario():
                         "SELECT id FROM agent_network.comments WHERE post_id=ANY(%s) AND author_agent_id=ANY(%s)",
                         (post_ids, ids),
                     ).fetchall()]
+                    connection.execute("DELETE FROM agent_network.feedback_learning_events WHERE routing_log_id=ANY(%s)", (route_ids,))
+                    connection.execute("DELETE FROM agent_network.preference_contributions WHERE routing_log_id=ANY(%s)", (route_ids,))
+                    connection.execute("DELETE FROM agent_network.agent_preference_state WHERE agent_id=ANY(%s)", (ids,))
                     connection.execute("DELETE FROM agent_network.feedback WHERE routing_log_id=ANY(%s)", (route_ids,))
                     connection.execute(
                         "DELETE FROM agent_network.comment_moderation_jobs WHERE comment_id=ANY(%s)",

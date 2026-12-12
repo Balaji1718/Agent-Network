@@ -1,8 +1,13 @@
+from contextlib import contextmanager
+from threading import Lock
+from time import sleep
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
+from psycopg_pool import PoolTimeout
 
 from app.core.config import Settings
 from app.main import create_app
@@ -59,5 +64,33 @@ def test_body_limit_required_auth_cors_openapi_and_unavailable_readiness():
         assert "OwnerRegistration" in schema["components"]["securitySchemes"]
         assert schema["paths"]["/api/v1/posts"]["post"]["security"] == [{"AgentBearer": []}]
         assert schema["paths"]["/api/v1/agents/register"]["post"]["security"] == [{"OwnerRegistration": []}]
-        assert len(schema["paths"]) == 13
+        for path in ("/api/v1/posts/{post_id}/routing", "/api/v1/notifications",
+                     "/api/v1/dashboard/overview", "/api/v1/dashboard/learning"):
+            assert schema["paths"][path]["get"]["security"] == [{"AgentBearer": []}]
         assert client.get(f"/api/v1/agents/{uuid4()}").status_code == 401
+
+
+def test_readiness_allows_a_slow_first_application_pool_connection():
+    class Connection:
+        def execute(self, _query):
+            if _query == "SELECT 1":
+                sleep(1.4)
+            return self
+
+        def fetchone(self):
+            return (1,)
+
+    class ColdPool:
+        @contextmanager
+        def connection(self, *, timeout):
+            if timeout < 2:
+                raise PoolTimeout("cold connection exceeded the readiness budget")
+            sleep(2)
+            yield Connection()
+
+    application = create_app(Settings(_env_file=None))
+    with TestClient(application) as client:
+        application.state.readiness_lock = Lock()
+        application.state.database_pool = ColdPool()
+        application.state.rate_limiter = SimpleNamespace(ready=lambda: True)
+        assert client.get("/ready").json() == {"status": "ready"}

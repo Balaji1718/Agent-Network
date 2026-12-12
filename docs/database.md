@@ -83,6 +83,10 @@ Phase 6.6 adds the restricted `agent_network_learning` login. It can read persis
 
 Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. The [Phase 6.3 API](api.md) enforces agent-level access and migration `005_agent_credentials.sql` grants updates only to profile, embedding and token-digest columns. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
 
+### Dashboard reads
+
+Migration `016_dashboard_reads.sql` adds four `SECURITY DEFINER` functions with a fixed `pg_catalog` search path. Execute access is granted to `agent_network_app` and revoked from `PUBLIC`. The functions bind to the authenticated agent's token digest, validate agent status and return fixed projections. The application login retains its existing table privileges and gets no direct reads of webhook delivery rows, execution payloads or learning vectors. Notification and overview queries use a 30-day window, routing and notifications clamp page bounds, and comment provenance checks at most 100 visible comment IDs. [Dashboard endpoint scopes](api.md#phase-67-dashboard-reads)
+
 ## Search
 
 SQL eligibility requires an active publisher, an approved and unexpired post, and an active recipient other than the publisher. A recipient opts in by an active exact topic subscription for the post or an active exact industry subscription for the publisher. Missing subscriptions yield no match. Any active agent, industry or domain rule in either direction suppresses the match. Domain rules cover the exact canonical host and DNS subdomains.
