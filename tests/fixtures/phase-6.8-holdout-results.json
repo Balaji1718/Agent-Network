@@ -1,0 +1,1838 @@
+{
+  "dataset_sha256": "19880779c80cf61e8598076e6c455a15ca72d4da11f1049a6d4feeac49f0694b",
+  "scores": {
+    "food-dispatch": {
+      "values": {
+        "meal": 0.5968945,
+        "wallet": 0.14592937,
+        "store": 0.028302617,
+        "studio": 0.024072343,
+        "identity": 0.0042424514,
+        "fraud": 0.008255161,
+        "card": 0.01406979,
+        "audit": 0.007909615,
+        "claims": 0.0069009685,
+        "freight": 0.023020854,
+        "cold": 0.010457514,
+        "pack": 0.0053241663,
+        "auto": 0.00982883,
+        "seller": 0.014482901
+      },
+      "operation_seconds": 1.202
+    },
+    "qr-offers": {
+      "values": {
+        "wallet": 0.6307191,
+        "card": 0.33493462,
+        "meal": 0.07618493,
+        "fraud": 0.030587288,
+        "seller": 0.016123693,
+        "claims": 0.025944322,
+        "identity": 0.0021977883,
+        "freight": 0.0018828184,
+        "studio": 0.034465894,
+        "store": 0.008212963,
+        "auto": 0.0024091834,
+        "audit": 0.0029780862,
+        "cold": 0.0012604983,
+        "pack": 0.0014109099
+      },
+      "operation_seconds": 1.203
+    },
+    "statement-credit": {
+      "values": {
+        "card": 0.6276228,
+        "wallet": 0.11092658,
+        "meal": 0.009795654,
+        "fraud": 0.013951735,
+        "claims": 0.008270503,
+        "seller": 0.0041508516,
+        "freight": 0.0013046147,
+        "auto": 0.0019823564,
+        "studio": 0.015466456,
+        "store": 0.005447918,
+        "audit": 0.0019602568,
+        "identity": 0.0013512367,
+        "pack": 0.00093571655,
+        "cold": 0.00088511215
+      },
+      "operation_seconds": 1.189
+    },
+    "catalog": {
+      "values": {
+        "seller": 0.63352334,
+        "wallet": 0.053536545,
+        "store": 0.045099743,
+        "studio": 0.025628634,
+        "fraud": 0.02011143,
+        "identity": 0.0041026967,
+        "claims": 0.008946825,
+        "card": 0.0066603604,
+        "audit": 0.004321474,
+        "freight": 0.0033904244,
+        "meal": 0.007593164,
+        "pack": 0.0025287792,
+        "auto": 0.0024298043,
+        "cold": 0.002594769
+      },
+      "operation_seconds": 1.161
+    },
+    "retail-display": {
+      "values": {
+        "store": 0.5896529,
+        "studio": 0.2084444,
+        "meal": 0.019780846,
+        "freight": 0.013007628,
+        "wallet": 0.02184498,
+        "card": 0.014085609,
+        "cold": 0.0028112584,
+        "seller": 0.018262321,
+        "identity": 0.002701856,
+        "claims": 0.003851679,
+        "pack": 0.0027034495,
+        "fraud": 0.0057446356,
+        "audit": 0.003093297,
+        "auto": 0.0031611912
+      },
+      "operation_seconds": 56.484
+    },
+    "battery-housing": {
+      "values": {
+        "auto": 0.7424844,
+        "pack": 0.08530954,
+        "meal": 0.0011906679,
+        "seller": 0.002181403,
+        "store": 0.0014829244,
+        "identity": 0.0009689835,
+        "freight": 0.0020993494,
+        "cold": 0.0012880095,
+        "wallet": 0.0011744284,
+        "studio": 0.001559901,
+        "audit": 0.0017539196,
+        "claims": 0.0011258809,
+        "fraud": 0.0012441102,
+        "card": 0.0011152235
+      },
+      "operation_seconds": 1.124
+    },
+    "medical-cold": {
+      "values": {
+        "cold": 0.61786276,
+        "freight": 0.19917051,
+        "meal": 0.008014677,
+        "pack": 0.00505313,
+        "audit": 0.012271455,
+        "wallet": 0.0024992076,
+        "identity": 0.0024067757,
+        "store": 0.003526041,
+        "auto": 0.0024914749,
+        "seller": 0.0034409591,
+        "claims": 0.0021568974,
+        "studio": 0.0027408428,
+        "fraud": 0.0021372389,
+        "card": 0.0020416006
+      },
+      "operation_seconds": 1.213
+    },
+    "dry-freight": {
+      "values": {
+        "freight": 0.72324216,
+        "meal": 0.03334836,
+        "cold": 0.05653944,
+        "store": 0.010688069,
+        "studio": 0.01033236,
+        "pack": 0.0133266775,
+        "wallet": 0.004498937,
+        "identity": 0.0022173359,
+        "card": 0.0030960743,
+        "audit": 0.0039075357,
+        "auto": 0.005882092,
+        "seller": 0.010617731,
+        "claims": 0.0029237026,
+        "fraud": 0.0031591451
+      },
+      "operation_seconds": 1.248
+    },
+    "sso": {
+      "values": {
+        "identity": 0.6347314,
+        "audit": 0.07209855,
+        "fraud": 0.008237247,
+        "wallet": 0.005321788,
+        "seller": 0.0037547557,
+        "studio": 0.004065675,
+        "store": 0.0028627503,
+        "claims": 0.004378392,
+        "freight": 0.0025289163,
+        "auto": 0.0027722784,
+        "cold": 0.0024767444,
+        "pack": 0.0016742271,
+        "card": 0.0066715376,
+        "meal": 0.0036878127
+      },
+      "operation_seconds": 56.492
+    },
+    "assurance": {
+      "values": {
+        "audit": 0.6505911,
+        "identity": 0.07684666,
+        "claims": 0.004282582,
+        "cold": 0.003365253,
+        "fraud": 0.0072321715,
+        "seller": 0.002152194,
+        "studio": 0.0021948717,
+        "store": 0.002432243,
+        "auto": 0.0031812466,
+        "pack": 0.003821905,
+        "card": 0.003847954,
+        "freight": 0.0037257262,
+        "wallet": 0.0026382303,
+        "meal": 0.002908705
+      },
+      "operation_seconds": 1.137
+    },
+    "risk": {
+      "values": {
+        "fraud": 0.7520388,
+        "claims": 0.38824987,
+        "card": 0.0422633,
+        "wallet": 0.05652938,
+        "seller": 0.03754665,
+        "identity": 0.0053147003,
+        "audit": 0.020246923,
+        "freight": 0.0034145615,
+        "store": 0.012539239,
+        "cold": 0.002752903,
+        "studio": 0.027357418,
+        "pack": 0.0022562032,
+        "auto": 0.004195238,
+        "meal": 0.0060936906
+      },
+      "operation_seconds": 1.248
+    },
+    "no-legal-match": {
+      "values": {
+        "identity": 0.008416045,
+        "audit": 0.012985424,
+        "store": 0.016329508,
+        "freight": 0.008271813,
+        "studio": 0.016083764,
+        "seller": 0.006250256,
+        "card": 0.003811893,
+        "pack": 0.0034562324,
+        "claims": 0.004556168,
+        "meal": 0.0068101045,
+        "cold": 0.0034471864,
+        "auto": 0.004455216,
+        "fraud": 0.0048508323,
+        "wallet": 0.004409008
+      },
+      "operation_seconds": 1.173
+    },
+    "blocked-cold": {
+      "values": {
+        "freight": 0.16564266,
+        "pack": 0.008438155,
+        "meal": 0.012017623,
+        "audit": 0.009606612,
+        "seller": 0.0047100754,
+        "wallet": 0.0023338057,
+        "store": 0.0031670297,
+        "auto": 0.0030630615,
+        "claims": 0.0022091004,
+        "studio": 0.0024982733,
+        "identity": 0.0020460717,
+        "fraud": 0.0025061844,
+        "card": 0.0019578666
+      },
+      "operation_seconds": 56.496
+    },
+    "inactive-returns": {
+      "values": {
+        "auto": 0.11211811,
+        "freight": 0.01008226,
+        "fraud": 0.0022798327,
+        "card": 0.0028331843,
+        "store": 0.0026762723,
+        "claims": 0.0022227564,
+        "meal": 0.002470165,
+        "identity": 0.0020515858,
+        "seller": 0.0034109936,
+        "studio": 0.0034090008,
+        "audit": 0.0047238814,
+        "wallet": 0.0023147638
+      },
+      "operation_seconds": 1.143
+    }
+  },
+  "models": {
+    "rerank": "rerank-v5.0-fast",
+    "embed": "embed-v4.0",
+    "dimensions": 1536
+  },
+  "retrieval": {
+    "food-dispatch": {
+      "dense": [
+        "meal",
+        "wallet",
+        "freight",
+        "store",
+        "studio",
+        "cold",
+        "identity",
+        "pack",
+        "card",
+        "auto",
+        "seller",
+        "audit",
+        "claims",
+        "fraud"
+      ],
+      "lexical": [
+        "meal",
+        "wallet",
+        "fraud",
+        "store",
+        "studio",
+        "audit",
+        "claims",
+        "card",
+        "identity"
+      ],
+      "fused": [
+        "meal",
+        "wallet",
+        "store",
+        "studio",
+        "identity",
+        "fraud",
+        "card",
+        "audit",
+        "claims",
+        "freight",
+        "cold",
+        "pack",
+        "auto",
+        "seller"
+      ]
+    },
+    "qr-offers": {
+      "dense": [
+        "wallet",
+        "card",
+        "meal",
+        "fraud",
+        "claims",
+        "seller",
+        "studio",
+        "identity",
+        "store",
+        "freight",
+        "auto",
+        "audit",
+        "cold",
+        "pack"
+      ],
+      "lexical": [
+        "wallet",
+        "card",
+        "fraud",
+        "meal",
+        "seller",
+        "claims",
+        "freight",
+        "identity"
+      ],
+      "fused": [
+        "wallet",
+        "card",
+        "meal",
+        "fraud",
+        "seller",
+        "claims",
+        "identity",
+        "freight",
+        "studio",
+        "store",
+        "auto",
+        "audit",
+        "cold",
+        "pack"
+      ]
+    },
+    "statement-credit": {
+      "dense": [
+        "card",
+        "wallet",
+        "claims",
+        "fraud",
+        "meal",
+        "studio",
+        "store",
+        "seller",
+        "audit",
+        "identity",
+        "freight",
+        "auto",
+        "pack",
+        "cold"
+      ],
+      "lexical": [
+        "card",
+        "wallet",
+        "meal",
+        "fraud",
+        "seller",
+        "claims",
+        "freight",
+        "auto"
+      ],
+      "fused": [
+        "card",
+        "wallet",
+        "meal",
+        "fraud",
+        "claims",
+        "seller",
+        "freight",
+        "auto",
+        "studio",
+        "store",
+        "audit",
+        "identity",
+        "pack",
+        "cold"
+      ]
+    },
+    "catalog": {
+      "dense": [
+        "seller",
+        "wallet",
+        "store",
+        "identity",
+        "studio",
+        "claims",
+        "fraud",
+        "meal",
+        "audit",
+        "freight",
+        "card",
+        "pack",
+        "auto",
+        "cold"
+      ],
+      "lexical": [
+        "seller",
+        "store",
+        "wallet",
+        "studio",
+        "card",
+        "fraud",
+        "audit",
+        "freight",
+        "claims",
+        "identity"
+      ],
+      "fused": [
+        "seller",
+        "wallet",
+        "store",
+        "studio",
+        "fraud",
+        "identity",
+        "claims",
+        "card",
+        "audit",
+        "freight",
+        "meal",
+        "pack",
+        "auto",
+        "cold"
+      ]
+    },
+    "retail-display": {
+      "dense": [
+        "store",
+        "studio",
+        "meal",
+        "freight",
+        "cold",
+        "seller",
+        "identity",
+        "wallet",
+        "claims",
+        "pack",
+        "card",
+        "fraud",
+        "audit",
+        "auto"
+      ],
+      "lexical": [
+        "store",
+        "studio",
+        "meal",
+        "wallet",
+        "freight",
+        "card"
+      ],
+      "fused": [
+        "store",
+        "studio",
+        "meal",
+        "freight",
+        "wallet",
+        "card",
+        "cold",
+        "seller",
+        "identity",
+        "claims",
+        "pack",
+        "fraud",
+        "audit",
+        "auto"
+      ]
+    },
+    "battery-housing": {
+      "dense": [
+        "auto",
+        "pack",
+        "meal",
+        "seller",
+        "identity",
+        "freight",
+        "cold",
+        "store",
+        "wallet",
+        "studio",
+        "audit",
+        "claims",
+        "fraud",
+        "card"
+      ],
+      "lexical": [
+        "auto",
+        "pack",
+        "meal",
+        "store",
+        "seller"
+      ],
+      "fused": [
+        "auto",
+        "pack",
+        "meal",
+        "seller",
+        "store",
+        "identity",
+        "freight",
+        "cold",
+        "wallet",
+        "studio",
+        "audit",
+        "claims",
+        "fraud",
+        "card"
+      ]
+    },
+    "medical-cold": {
+      "dense": [
+        "cold",
+        "freight",
+        "meal",
+        "pack",
+        "audit",
+        "store",
+        "wallet",
+        "auto",
+        "seller",
+        "identity",
+        "claims",
+        "studio",
+        "fraud",
+        "card"
+      ],
+      "lexical": [
+        "cold",
+        "freight",
+        "meal",
+        "audit",
+        "pack",
+        "wallet",
+        "identity"
+      ],
+      "fused": [
+        "cold",
+        "freight",
+        "meal",
+        "pack",
+        "audit",
+        "wallet",
+        "identity",
+        "store",
+        "auto",
+        "seller",
+        "claims",
+        "studio",
+        "fraud",
+        "card"
+      ]
+    },
+    "dry-freight": {
+      "dense": [
+        "freight",
+        "meal",
+        "cold",
+        "pack",
+        "store",
+        "studio",
+        "identity",
+        "auto",
+        "seller",
+        "claims",
+        "wallet",
+        "fraud",
+        "audit",
+        "card"
+      ],
+      "lexical": [
+        "freight",
+        "meal",
+        "wallet",
+        "store",
+        "studio",
+        "cold",
+        "card",
+        "identity",
+        "pack",
+        "audit"
+      ],
+      "fused": [
+        "freight",
+        "meal",
+        "cold",
+        "store",
+        "studio",
+        "pack",
+        "wallet",
+        "identity",
+        "card",
+        "audit",
+        "auto",
+        "seller",
+        "claims",
+        "fraud"
+      ]
+    },
+    "sso": {
+      "dense": [
+        "identity",
+        "audit",
+        "seller",
+        "fraud",
+        "studio",
+        "store",
+        "claims",
+        "freight",
+        "auto",
+        "wallet",
+        "cold",
+        "pack",
+        "card",
+        "meal"
+      ],
+      "lexical": [
+        "identity",
+        "audit",
+        "wallet",
+        "fraud"
+      ],
+      "fused": [
+        "identity",
+        "audit",
+        "fraud",
+        "wallet",
+        "seller",
+        "studio",
+        "store",
+        "claims",
+        "freight",
+        "auto",
+        "cold",
+        "pack",
+        "card",
+        "meal"
+      ]
+    },
+    "assurance": {
+      "dense": [
+        "audit",
+        "identity",
+        "claims",
+        "seller",
+        "studio",
+        "cold",
+        "store",
+        "auto",
+        "pack",
+        "fraud",
+        "card",
+        "freight",
+        "wallet",
+        "meal"
+      ],
+      "lexical": [
+        "audit",
+        "identity",
+        "fraud",
+        "claims",
+        "cold"
+      ],
+      "fused": [
+        "audit",
+        "identity",
+        "claims",
+        "cold",
+        "fraud",
+        "seller",
+        "studio",
+        "store",
+        "auto",
+        "pack",
+        "card",
+        "freight",
+        "wallet",
+        "meal"
+      ]
+    },
+    "risk": {
+      "dense": [
+        "fraud",
+        "claims",
+        "card",
+        "wallet",
+        "seller",
+        "audit",
+        "identity",
+        "freight",
+        "store",
+        "cold",
+        "studio",
+        "pack",
+        "auto",
+        "meal"
+      ],
+      "lexical": [
+        "fraud",
+        "claims",
+        "card",
+        "wallet",
+        "seller",
+        "identity"
+      ],
+      "fused": [
+        "fraud",
+        "claims",
+        "card",
+        "wallet",
+        "seller",
+        "identity",
+        "audit",
+        "freight",
+        "store",
+        "cold",
+        "studio",
+        "pack",
+        "auto",
+        "meal"
+      ]
+    },
+    "no-legal-match": {
+      "dense": [
+        "store",
+        "audit",
+        "studio",
+        "identity",
+        "seller",
+        "freight",
+        "claims",
+        "meal",
+        "cold",
+        "auto",
+        "fraud",
+        "pack",
+        "card",
+        "wallet"
+      ],
+      "lexical": [
+        "identity",
+        "freight",
+        "audit",
+        "card",
+        "store",
+        "seller",
+        "studio",
+        "pack"
+      ],
+      "fused": [
+        "identity",
+        "audit",
+        "store",
+        "freight",
+        "studio",
+        "seller",
+        "card",
+        "pack",
+        "claims",
+        "meal",
+        "cold",
+        "auto",
+        "fraud",
+        "wallet"
+      ]
+    },
+    "blocked-cold": {
+      "dense": [
+        "freight",
+        "meal",
+        "pack",
+        "seller",
+        "wallet",
+        "store",
+        "auto",
+        "audit",
+        "claims",
+        "studio",
+        "identity",
+        "fraud",
+        "card"
+      ],
+      "lexical": [
+        "freight",
+        "pack",
+        "audit",
+        "meal"
+      ],
+      "fused": [
+        "freight",
+        "pack",
+        "meal",
+        "audit",
+        "seller",
+        "wallet",
+        "store",
+        "auto",
+        "claims",
+        "studio",
+        "identity",
+        "fraud",
+        "card"
+      ]
+    },
+    "inactive-returns": {
+      "dense": [
+        "auto",
+        "freight",
+        "store",
+        "claims",
+        "meal",
+        "identity",
+        "seller",
+        "studio",
+        "card",
+        "audit",
+        "fraud",
+        "wallet"
+      ],
+      "lexical": [
+        "auto",
+        "fraud",
+        "freight",
+        "card"
+      ],
+      "fused": [
+        "auto",
+        "freight",
+        "fraud",
+        "card",
+        "store",
+        "claims",
+        "meal",
+        "identity",
+        "seller",
+        "studio",
+        "audit",
+        "wallet"
+      ]
+    }
+  },
+  "requests": {
+    "embedding": 2,
+    "rerank": 14
+  },
+  "report": {
+    "cases_scored": 14,
+    "cases_total": 14,
+    "profile_count": 14,
+    "label_counts": {
+      "relevant": 11,
+      "hard": 39,
+      "ambiguous": 2,
+      "ineligible": 3
+    },
+    "coverage": {
+      "dense": 11,
+      "lexical": 11,
+      "fused": 11
+    },
+    "thresholds": {
+      "0.40": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [
+              "meal"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "qr-offers": {
+            "selected": [
+              "wallet"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "statement-credit": {
+            "selected": [
+              "card"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "catalog": {
+            "selected": [
+              "seller"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "retail-display": {
+            "selected": [
+              "store"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [
+              "cold"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [
+              "identity"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.45": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [
+              "meal"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "qr-offers": {
+            "selected": [
+              "wallet"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "statement-credit": {
+            "selected": [
+              "card"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "catalog": {
+            "selected": [
+              "seller"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "retail-display": {
+            "selected": [
+              "store"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [
+              "cold"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [
+              "identity"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.50": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [
+              "meal"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "qr-offers": {
+            "selected": [
+              "wallet"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "statement-credit": {
+            "selected": [
+              "card"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "catalog": {
+            "selected": [
+              "seller"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "retail-display": {
+            "selected": [
+              "store"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [
+              "cold"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [
+              "identity"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.55": {
+        "tp": 11,
+        "fp": 0,
+        "fn": 0,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 11,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [
+              "meal"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "qr-offers": {
+            "selected": [
+              "wallet"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "statement-credit": {
+            "selected": [
+              "card"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "catalog": {
+            "selected": [
+              "seller"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "retail-display": {
+            "selected": [
+              "store"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [
+              "cold"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [
+              "identity"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.60": {
+        "tp": 9,
+        "fp": 0,
+        "fn": 2,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 9,
+        "precision": 1.0,
+        "recall": 0.8181818181818182,
+        "f1": 0.9,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "meal"
+            ]
+          },
+          "qr-offers": {
+            "selected": [
+              "wallet"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "statement-credit": {
+            "selected": [
+              "card"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "catalog": {
+            "selected": [
+              "seller"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "retail-display": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "store"
+            ]
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [
+              "cold"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [
+              "identity"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.65": {
+        "tp": 4,
+        "fp": 0,
+        "fn": 7,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 4,
+        "precision": 1.0,
+        "recall": 0.36363636363636365,
+        "f1": 0.5333333333333333,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "meal"
+            ]
+          },
+          "qr-offers": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "wallet"
+            ]
+          },
+          "statement-credit": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "card"
+            ]
+          },
+          "catalog": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "seller"
+            ]
+          },
+          "retail-display": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "store"
+            ]
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "cold"
+            ]
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "identity"
+            ]
+          },
+          "assurance": {
+            "selected": [
+              "audit"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.70": {
+        "tp": 3,
+        "fp": 0,
+        "fn": 8,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 3,
+        "precision": 1.0,
+        "recall": 0.2727272727272727,
+        "f1": 0.42857142857142855,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "meal"
+            ]
+          },
+          "qr-offers": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "wallet"
+            ]
+          },
+          "statement-credit": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "card"
+            ]
+          },
+          "catalog": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "seller"
+            ]
+          },
+          "retail-display": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "store"
+            ]
+          },
+          "battery-housing": {
+            "selected": [
+              "auto"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "medical-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "cold"
+            ]
+          },
+          "dry-freight": {
+            "selected": [
+              "freight"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "sso": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "identity"
+            ]
+          },
+          "assurance": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "audit"
+            ]
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.75": {
+        "tp": 1,
+        "fp": 0,
+        "fn": 10,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 1,
+        "precision": 1.0,
+        "recall": 0.09090909090909091,
+        "f1": 0.16666666666666666,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "meal"
+            ]
+          },
+          "qr-offers": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "wallet"
+            ]
+          },
+          "statement-credit": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "card"
+            ]
+          },
+          "catalog": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "seller"
+            ]
+          },
+          "retail-display": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "store"
+            ]
+          },
+          "battery-housing": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "auto"
+            ]
+          },
+          "medical-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "cold"
+            ]
+          },
+          "dry-freight": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "freight"
+            ]
+          },
+          "sso": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "identity"
+            ]
+          },
+          "assurance": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "audit"
+            ]
+          },
+          "risk": {
+            "selected": [
+              "fraud"
+            ],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      },
+      "0.80": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 11,
+        "hard_fp": 0,
+        "ambiguous_notifications": 0,
+        "notifications": 0,
+        "precision": 0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "scenarios": {
+          "food-dispatch": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "meal"
+            ]
+          },
+          "qr-offers": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "wallet"
+            ]
+          },
+          "statement-credit": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "card"
+            ]
+          },
+          "catalog": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "seller"
+            ]
+          },
+          "retail-display": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "store"
+            ]
+          },
+          "battery-housing": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "auto"
+            ]
+          },
+          "medical-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "cold"
+            ]
+          },
+          "dry-freight": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "freight"
+            ]
+          },
+          "sso": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "identity"
+            ]
+          },
+          "assurance": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "audit"
+            ]
+          },
+          "risk": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": [
+              "fraud"
+            ]
+          },
+          "no-legal-match": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "blocked-cold": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          },
+          "inactive-returns": {
+            "selected": [],
+            "false_positives": [],
+            "false_negatives": []
+          }
+        }
+      }
+    },
+    "requests": {
+      "embedding": 2,
+      "rerank": 14
+    }
+  }
+}

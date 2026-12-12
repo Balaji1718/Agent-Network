@@ -10,6 +10,7 @@ from pgvector.psycopg import register_vector
 
 from backend.app.core.database import create_application_pool, create_learning_pool
 from backend.app.repositories import agents, engagement, posts, routing
+from backend.app.repositories import feedback_learning
 from backend.app.workers.learning_worker import LearningWorker
 from scripts.database_admin import admin_connection
 from scripts.verify_services import LocalSettings
@@ -319,3 +320,28 @@ def test_live_trust_evidence_waits_for_locked_predecessor(learning_site):
             "SELECT trust_score FROM agent_network.agents WHERE id = %s", (site.recipient_id,),
         ).fetchone()["trust_score"]
     assert float(score) == pytest.approx(.95)
+
+
+def test_live_learning_rolls_back_contribution_and_reprocesses_after_failure(learning_site, monkeypatch):
+    site = learning_site
+    route_id, event_id = site.route(kind="ENGAGED", final_status="ENGAGED")
+    worker = LearningWorker(site.learning_pool, site.settings)
+
+    def interrupted(*_args):
+        raise RuntimeError("Synthetic interruption after contribution insert")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(feedback_learning, "_rebuild_state", interrupted)
+        with pytest.raises(RuntimeError, match="Synthetic interruption"):
+            worker.run_once(agent_ids=[site.recipient_id])
+
+    with site.learning_pool.connection() as connection:
+        row = connection.execute(
+            "SELECT status FROM agent_network.feedback_learning_events WHERE feedback_event_id = %s", (event_id,),
+        ).fetchone()
+        assert row["status"] == "PENDING"
+        assert connection.execute("SELECT routing_log_id FROM agent_network.preference_contributions WHERE routing_log_id = %s",
+                                  (route_id,)).fetchone() is None
+    assert worker.run_once(agent_ids=[]).get("applied", 0) == 0
+    assert worker.run_once(agent_ids=[site.recipient_id])["applied"] == 1
+    assert worker.run_once(agent_ids=[site.recipient_id]).get("applied", 0) == 0

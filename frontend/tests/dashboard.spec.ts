@@ -256,6 +256,9 @@ test('loads historical measurements and shows empty authorized learning', async 
   await browserMock(page); await page.goto('/evaluation'); await signIn(page);
   await expect(page.getByRole('heading', { name: 'No learning history recorded' })).toBeVisible();
   await expect(page.getByText('0.923', { exact: true }).first()).toBeVisible();
+  const holdout = page.getByRole('region', { name: 'Held-out threshold results' });
+  await expect(holdout.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '0.50', exact: true }) })).toContainText('1.000');
+  await expect(page.getByRole('heading', { name: 'Earlier live routing checks' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: '10,000' })).toContainText('4085.91 ms');
 });
 

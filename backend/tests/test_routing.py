@@ -12,6 +12,7 @@ from app.repositories import retrieval, routing, routing_events
 from app.services import routing_providers as provider_module
 from app.services.ranking import fuse, ranked_matches
 from app.services.routing_providers import RoutingProviders, parse_rerank, parse_vector, retry_after_seconds
+from app.services.routing_text import post_query, recipient_document
 from app.workers.events import Failure, measure
 from app.workers import worker_runner
 from app.workers.routing_worker import RoutingWorker
@@ -19,6 +20,15 @@ from app.workers.routing_worker import RoutingWorker
 
 def uid(number):
     return UUID(int=number)
+
+
+def test_rerank_query_and_documents_use_the_production_newline_format():
+    assert post_query({'title':'Title','topic':'merchant-offers','content':'An offer.\nTerms apply.'}) == (
+        'Title\nTopic: merchant-offers\nAn offer.\nTerms apply.'
+    )
+    assert recipient_document({'company_name':'Example Co','industry_category':'retail','interest_manifesto':'Declared interests.'}) == (
+        'Example Co\nIndustry: retail\nDeclared interests.'
+    )
 
 
 def test_rrf_deduplicates_and_preserves_both_one_based_rankings():

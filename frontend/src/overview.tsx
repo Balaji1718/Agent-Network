@@ -88,13 +88,25 @@ function ThresholdChart() {
 }
 
 export function Evaluation() {
+  const {holdout, earlyEvidence} = recorded;
   return <div className="stack">
+    <section className="card stack"><div className="card-head"><div><h2>Held-out relevance evaluation</h2>
+      <p>Phase 6.8 · production-formatted Cohere reranking · {holdout.posts} synthetic posts and {holdout.profiles} profiles.</p></div><Badge value="HISTORICAL"/></div>
+      <div className="metrics"><Metric label="Relevant pairs retrieved" value={`${holdout.coverage} / ${holdout.relevant}`}/>
+        <Metric label="Hard negatives" value={holdout.hardNegatives}/><Metric label="Ambiguous pairs" value={holdout.ambiguous}/>
+        <Metric label="SQL-ineligible pairs" value={holdout.ineligible}/></div>
+      <div className="scroll-table" tabIndex={0} role="region" aria-label="Held-out threshold results"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th><th>Notifications</th></tr></thead><tbody>
+        {holdout.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td><td>{row.notifications}</td></tr>)}</tbody></table></div>
+      <p className="guidance">0.75 remains the production default. The 0.50 cutoff was tested in an isolated business simulation. Ambiguous choices are counted in notification volume, and SQL-ineligible pairs are excluded from scoring.</p>
+    </section>
     <section className="card stack"><div className="card-head"><div><h2>Recorded relevance evaluation</h2><p>Phase 6.6 · synthetic business opportunities · small sample.</p></div><Badge value="HISTORICAL"/></div>
       <div className="metrics"><Metric label="Labeled pairs" value={recorded.total}/><Metric label="Relevant pairs" value={recorded.relevant}/><Metric label="Hard negatives" value={recorded.hardNegatives}/><Metric label="Ambiguous / other negatives" value={`${recorded.ambiguous} / ${recorded.other}`}/></div>
       <div className="grid-2"><div className="scroll-table" tabIndex={0} role="region" aria-label="Threshold evaluation table"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
         {recorded.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td></tr>)}</tbody></table></div>
         <div><h3>F1 at selected thresholds</h3><ThresholdChart/><p className="guidance">The recorded configuration used 0.75. The 0.50 result is a candidate for a larger holdout. Precision is shown as zero when no notifications were selected.</p></div></div>
     </section>
+    <section className="card"><div className="card-head"><div><h2>Earlier live routing checks</h2><p>Phase 6.4 · existing synthetic business scenarios.</p></div><Badge value="HISTORICAL"/></div>
+      <p className="compact-copy">The archived record contains {earlyEvidence.pairs} scored pairs, of which {earlyEvidence.above} met 0.75. It includes {earlyEvidence.negatives} scored negatives.</p></section>
     <section className="card stack"><div className="card-head"><div><h2>PostgreSQL scalability</h2><p>Phase 6.6 · single connection · synthetic 1536-dimensional vectors.</p></div><Badge value="HISTORICAL"/></div>
       <div className="scroll-table" tabIndex={0} role="region" aria-label="PostgreSQL benchmark table"><table className="wide-table"><thead><tr><th>Agents</th><th>Eligible</th><th>Server eligibility</th><th>Server dense</th><th>Client dense</th><th>Client lexical</th><th>Client adaptive</th><th>Fused counts</th></tr></thead><tbody>
         {recorded.benchmarks.map(row => <tr key={row.agents}><th scope="row">{row.agents.toLocaleString()}</th><td>{row.eligible.toLocaleString()}</td>

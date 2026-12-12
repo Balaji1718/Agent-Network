@@ -13,18 +13,19 @@ def _vector_values(value) -> list[float] | None:
     return value.to_list() if hasattr(value, "to_list") else list(value)
 
 
-def _pending_feedback(connection: Connection, limit: int):
+def _pending_feedback(connection: Connection, limit: int, agent_ids: list[UUID] | None):
     return connection.execute(
         """
         SELECT learned.feedback_event_id AS event_id
         FROM agent_network.feedback_learning_events AS learned
         JOIN agent_network.routing_logs AS route ON route.id = learned.routing_log_id
         WHERE learned.status = 'PENDING'
+            AND (%s::uuid[] IS NULL OR route.target_agent_id = ANY(%s::uuid[]))
         ORDER BY route.target_agent_id, learned.created_at, learned.feedback_event_id
         LIMIT %s
         FOR UPDATE OF learned SKIP LOCKED
         """,
-        (limit,),
+        (agent_ids, agent_ids, limit),
     ).fetchall()
 
 
@@ -221,17 +222,17 @@ def _apply_feedback(connection: Connection, event_id: UUID, settings) -> str:
     return "applied"
 
 
-def process_feedback_batch(connection: Connection, *, limit: int, settings) -> dict[str, int]:
+def process_feedback_batch(connection: Connection, *, limit: int, settings, agent_ids: list[UUID] | None = None) -> dict[str, int]:
     totals: dict[str, int] = {}
     with connection.transaction():
-        events = _pending_feedback(connection, limit)
+        events = _pending_feedback(connection, limit, agent_ids)
         for event in events:
             outcome = _apply_feedback(connection, event["event_id"], settings)
             totals[outcome] = totals.get(outcome, 0) + 1
     return totals
 
 
-def process_trust_evidence(connection: Connection, *, limit: int) -> int:
+def process_trust_evidence(connection: Connection, *, limit: int, agent_ids: list[UUID] | None = None) -> int:
     with connection.transaction():
         events = connection.execute(
             """
@@ -242,11 +243,12 @@ def process_trust_evidence(connection: Connection, *, limit: int) -> int:
                 WHERE earlier.agent_id = evidence.agent_id AND earlier.applied_at IS NULL
                     AND (earlier.created_at, earlier.event_id) < (evidence.created_at, evidence.event_id)
             )
+            AND (%s::uuid[] IS NULL OR evidence.agent_id = ANY(%s::uuid[]))
             ORDER BY evidence.agent_id, evidence.created_at, evidence.event_id
             LIMIT %s
             FOR UPDATE SKIP LOCKED
             """,
-            (limit,),
+            (agent_ids, agent_ids, limit),
         ).fetchall()
         applied = 0
         for event in events:

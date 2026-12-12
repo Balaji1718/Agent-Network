@@ -6,6 +6,7 @@ from pgvector import Vector
 
 from ..repositories import retrieval, routing, routing_events
 from ..services.ranking import fuse, ranked_matches
+from ..services.routing_text import post_query, recipient_document
 from .events import Failure, measure, retry_delay
 
 
@@ -99,7 +100,7 @@ class RoutingWorker:
                 routing.set_moderation(connection, post_id, "APPROVED")
                 routing_events.lock_claim(connection, event_id, token)
 
-        query = f"{post['title']}\nTopic: {post['topic']}\n{post['content']}"
+        query = post_query(post)
         embedding = post["post_embedding"]
         if embedding is None:
             with measure(result.timings, "embedding"):
@@ -162,10 +163,7 @@ class RoutingWorker:
         matches = []
         candidates = [candidate for candidate in candidates if candidate.agent_id in profiles]
         if candidates:
-            documents = [
-                "{company_name}\nIndustry: {industry_category}\n{interest_manifesto}".format(**profiles[candidate.agent_id])
-                for candidate in candidates
-            ]
+            documents = [recipient_document(profiles[candidate.agent_id]) for candidate in candidates]
             with measure(result.timings, "rerank"):
                 scores = self.providers.rerank(query, documents)
                 result.scores = {candidate.agent_id: scores[index] for index, candidate in enumerate(candidates)}

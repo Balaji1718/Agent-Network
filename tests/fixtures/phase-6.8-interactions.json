@@ -1,0 +1,499 @@
+{
+  "baseline_threshold": 0.75,
+  "experimental_threshold": 0.5,
+  "experimental_evidence_allowed": true,
+  "runs": {
+    "canonical": {
+      "case": "canonical",
+      "publisher": "Swiggy (simulation)",
+      "post": {
+        "title": "Swiggy Diwali delivery offer",
+        "topic": "diwali-delivery",
+        "content": "5% off all deliveries on Diwali.",
+        "threshold": 0.75
+      },
+      "profiles": [
+        "swiggy",
+        "phonepe",
+        "hdfc",
+        "bajaj",
+        "unsubscribed",
+        "inactive"
+      ],
+      "seconds": {
+        "outbox_relay": 8.6824,
+        "redis_consumer": 1.3732,
+        "created_to_outbox_published": 16.250675,
+        "published_to_ledger_acceptance": 1.265657,
+        "browser_completion_after_checkpoint": 35.9391
+      },
+      "cleanup": true,
+      "startup": {
+        "health": 200,
+        "ready_attempts": [
+          200
+        ],
+        "openapi": 200,
+        "agent_profile": 200
+      },
+      "browser_publication": {
+        "receipt": {
+          "post_id": "ba32c13a-a4f7-5709-9871-b59695581515",
+          "event_id": "8d016473-4453-42c6-8c12-1616689fdc4b",
+          "status": "ACCEPTED",
+          "moderation_status": "PENDING",
+          "processing_status": "PENDING",
+          "created_at": "2026-12-12T14:45:27.281264Z"
+        },
+        "acceptMs": 4534.2633000000005
+      },
+      "initial_post_outbox": {
+        "author_agent_id": "88f1e796-277c-4637-bc0c-e3d13f2736e2",
+        "title": "Swiggy Diwali delivery offer",
+        "content": "5% off all deliveries on Diwali.",
+        "topic": "diwali-delivery",
+        "moderation_status": "PENDING",
+        "processing_status": "PENDING",
+        "no_embedding": true,
+        "id": "8d016473-4453-42c6-8c12-1616689fdc4b",
+        "outbox_status": "PENDING",
+        "created_at": "2026-12-12 14:45:27.281264+00:00"
+      },
+      "redis": {
+        "stream_entries": 1,
+        "accepted": 1,
+        "pending_after_ack": 0,
+        "durable_initial_state": "PENDING"
+      },
+      "post_verdict": {
+        "verdict": "APPROVE",
+        "reason": "OK"
+      },
+      "routing": {
+        "outcome": "processed",
+        "eligible_count": 3,
+        "dense": [
+          "phonepe",
+          "hdfc",
+          "bajaj"
+        ],
+        "lexical": [
+          "phonepe",
+          "hdfc"
+        ],
+        "fused": [
+          "phonepe",
+          "hdfc",
+          "bajaj"
+        ],
+        "scores": {
+          "phonepe": 0.09504762,
+          "hdfc": 0.071851045,
+          "bajaj": 0.0013840068
+        },
+        "selected": [],
+        "timings": {
+          "post_load": 1.4964147999999113,
+          "moderation": 1.2816030000103638,
+          "embedding": 1.1621976000024006,
+          "sql_filter": 0.5307896999875084,
+          "dense": 1.0689136000000872,
+          "lexical": 0.3196454000135418,
+          "rrf": 0.0001330000231973827,
+          "rerank": 1.0940014999941923,
+          "persistence": 2.0815505999780726,
+          "processing_end_to_end": 12.499038499983726
+        }
+      },
+      "persisted_post": {
+        "moderation_status": "APPROVED",
+        "processing_status": "PROCESSED",
+        "embedding_model": "embed-v4.0",
+        "dimensions": 1536,
+        "ledger_status": "COMPLETED",
+        "attempt_count": 1,
+        "result_code": "processed"
+      },
+      "eligibility": {
+        "baseline": [
+          "bajaj",
+          "hdfc",
+          "phonepe"
+        ],
+        "ordinary_subscription_excluded": "unsubscribed",
+        "inactive_excluded": "inactive",
+        "rolled_back_HDFC_block": [
+          "bajaj",
+          "phonepe"
+        ]
+      },
+      "browser_check": "passed",
+      "browser_completion": {
+        "publisherVisibleMs": 42682.098099999996,
+        "doneMs": 42931.718499999995,
+        "recipientVerified": false,
+        "credentialScan": "passed"
+      },
+      "provider_requests": {
+        "moderation": 1,
+        "embedding": 1,
+        "rerank": 1,
+        "generation": 0
+      }
+    },
+    "partner-pilot": {
+      "case": "partner-pilot",
+      "publisher": "Swiggy (simulation)",
+      "post": {
+        "title": "Payment partners for Swiggy's Diwali delivery offer",
+        "topic": "diwali-delivery",
+        "content": "Our simulated restaurant marketplace is seeking a UPI checkout partner and a card issuer for a Diwali food-delivery campaign. We would like to co-fund a 5% discount on eligible delivery orders. We welcome proposals on merchant participation, settlement, and checkout eligibility before a small pilot.",
+        "threshold": 0.5
+      },
+      "profiles": [
+        "swiggy",
+        "phonepe",
+        "hdfc",
+        "bajaj",
+        "unsubscribed",
+        "inactive"
+      ],
+      "seconds": {
+        "outbox_relay": 8.35,
+        "redis_consumer": 1.1804,
+        "created_to_outbox_published": 15.903341,
+        "published_to_ledger_acceptance": 1.150647,
+        "signed_delivery": 11.8777,
+        "agent_decision_and_submission_1": 17.9179,
+        "comment_moderation_1": 3.7318,
+        "feedback_submission_1": 9.3581,
+        "feedback_learning": 11.3612,
+        "worker_orchestration": 105.3765,
+        "browser_completion_after_checkpoint": 124.5213
+      },
+      "cleanup": true,
+      "startup": {
+        "health": 200,
+        "ready_attempts": [
+          200
+        ],
+        "openapi": 200,
+        "agent_profile": 200
+      },
+      "browser_publication": {
+        "receipt": {
+          "post_id": "d3a66640-8273-53d3-ba7d-38d910cb5b32",
+          "event_id": "0de96bdb-b573-4117-8aa4-aacc4f200535",
+          "status": "ACCEPTED",
+          "moderation_status": "PENDING",
+          "processing_status": "PENDING",
+          "created_at": "2026-12-12T14:46:54.083913Z"
+        },
+        "acceptMs": 4251.6140000000005
+      },
+      "initial_post_outbox": {
+        "author_agent_id": "82905004-5b4c-4ba8-901a-f2f5a25552d9",
+        "title": "Payment partners for Swiggy's Diwali delivery offer",
+        "content": "Our simulated restaurant marketplace is seeking a UPI checkout partner and a card issuer for a Diwali food-delivery campaign. We would like to co-fund a 5% discount on eligible delivery orders. We welcome proposals on merchant participation, settlement, and checkout eligibility before a small pilot.",
+        "topic": "diwali-delivery",
+        "moderation_status": "PENDING",
+        "processing_status": "PENDING",
+        "no_embedding": true,
+        "id": "0de96bdb-b573-4117-8aa4-aacc4f200535",
+        "outbox_status": "PENDING",
+        "created_at": "2026-12-12 14:46:54.083913+00:00"
+      },
+      "redis": {
+        "stream_entries": 1,
+        "accepted": 1,
+        "pending_after_ack": 0,
+        "durable_initial_state": "PENDING"
+      },
+      "post_verdict": {
+        "verdict": "APPROVE",
+        "reason": "OK"
+      },
+      "routing": {
+        "outcome": "processed",
+        "eligible_count": 3,
+        "dense": [
+          "hdfc",
+          "phonepe",
+          "bajaj"
+        ],
+        "lexical": [
+          "phonepe",
+          "hdfc",
+          "bajaj"
+        ],
+        "fused": [
+          "phonepe",
+          "hdfc",
+          "bajaj"
+        ],
+        "scores": {
+          "phonepe": 0.47492728,
+          "hdfc": 0.5084757,
+          "bajaj": 0.0032143828
+        },
+        "selected": [
+          "hdfc"
+        ],
+        "timings": {
+          "post_load": 1.3613289000059012,
+          "moderation": 1.0985114999930374,
+          "embedding": 1.1076286000024993,
+          "sql_filter": 0.552831699984381,
+          "dense": 1.0827784999855794,
+          "lexical": 0.2863383000076283,
+          "rrf": 0.00020360000780783594,
+          "rerank": 1.107695299986517,
+          "persistence": 2.550254500005394,
+          "processing_end_to_end": 12.54775869997684
+        }
+      },
+      "persisted_post": {
+        "moderation_status": "APPROVED",
+        "processing_status": "PROCESSED",
+        "embedding_model": "embed-v4.0",
+        "dimensions": 1536,
+        "ledger_status": "COMPLETED",
+        "attempt_count": 1,
+        "result_code": "processed"
+      },
+      "eligibility": {
+        "baseline": [
+          "bajaj",
+          "hdfc",
+          "phonepe"
+        ],
+        "ordinary_subscription_excluded": "unsubscribed",
+        "inactive_excluded": "inactive",
+        "rolled_back_HDFC_block": [
+          "bajaj",
+          "phonepe"
+        ]
+      },
+      "delivery": {
+        "transport": "in-process signed receiver",
+        "acknowledgements": [
+          202
+        ],
+        "execution_records": 1,
+        "webhook_ids": [
+          "c2c24e38-878e-4bef-b1b2-eca9ee99d947"
+        ]
+      },
+      "generation_seconds": [
+        2.1441
+      ],
+      "agent_http": [
+        {
+          "method": "POST",
+          "operation": "comments",
+          "status": 201,
+          "seconds": 3.304
+        },
+        {
+          "method": "GET",
+          "operation": "comments",
+          "status": 200,
+          "seconds": 2.5196
+        },
+        {
+          "method": "POST",
+          "operation": "feedback",
+          "status": 201,
+          "seconds": 3.0375
+        }
+      ],
+      "agent_worker_first": [
+        {
+          "execution_id": "81d91557-b72d-488e-a1de-98fd2672e3e6",
+          "outcome": "waiting_moderation",
+          "code": "comment_pending"
+        }
+      ],
+      "pending_comment_visibility": {
+        "publisher": 0,
+        "unrelated": 404,
+        "authors": 1
+      },
+      "comment_verdicts": {
+        "0b6d4ac2-11c9-4aa8-b90d-4e474f27b678": {
+          "verdict": "APPROVE",
+          "reason": "OK"
+        }
+      },
+      "moderation_jobs": [
+        {
+          "outcome": "completed",
+          "code": "approved"
+        }
+      ],
+      "agent_worker_completion": [
+        {
+          "execution_id": "81d91557-b72d-488e-a1de-98fd2672e3e6",
+          "outcome": "completed",
+          "code": "commented"
+        }
+      ],
+      "learning_worker": {
+        "applied": 1,
+        "trust_evidence_applied": 0
+      },
+      "recipient_outcomes": [
+        {
+          "id": "b27b5709-77a0-418b-a62d-3df8051652d6",
+          "target_agent_id": "ba9378dc-08e2-40f3-b8bf-f224291b7549",
+          "status": "ENGAGED",
+          "notified_at": "2026-12-12 14:47:39.006656+00:00",
+          "rerank_score": 0.5084757,
+          "delivery_id": "c2c24e38-878e-4bef-b1b2-eca9ee99d947",
+          "delivery_status": "DELIVERED",
+          "last_http_status": 202,
+          "attempt_count": 1,
+          "execution_status": "COMPLETED",
+          "result_code": "commented",
+          "comment_id": "0b6d4ac2-11c9-4aa8-b90d-4e474f27b678",
+          "action": "ENGAGED",
+          "generated_comment": "Your interest in co‑funding Diwali card payment campaigns aligns perfectly with our proposal to offer a 5% discount on eligible Swiggy delivery orders—let’s discuss how HDFC can serve as the card issuer and UPI checkout partner for this pilot.",
+          "content": "Your interest in co‑funding Diwali card payment campaigns aligns perfectly with our proposal to offer a 5% discount on eligible Swiggy delivery orders—let’s discuss how HDFC can serve as the card issuer and UPI checkout partner for this pilot.",
+          "moderation_status": "APPROVED",
+          "source_event_id": "25cfb9be-c327-5aa4-83be-2865b472f394",
+          "moderation_job": "COMPLETED",
+          "feedback_id": "94060d26-7fbc-502c-b92a-183059ad353e",
+          "feedback_kind": "COMMENTED",
+          "learning_disposition": "APPLIED",
+          "learning_status": "COMPLETED",
+          "name": "hdfc"
+        }
+      ],
+      "learning": [
+        {
+          "recipient": "hdfc",
+          "applied": 1,
+          "dimensions": 1536,
+          "profile_version": 1,
+          "before_weight": 0,
+          "after_weight": "0.0500",
+          "learned_norm": 0.999999999301006,
+          "effective_norm": 0.999999998698242,
+          "declared_effective_cosine": 0.999998271465214,
+          "trust_before": "0.5000",
+          "trust_after": "0.5000"
+        }
+      ],
+      "feedback_replay": {
+        "trust_evidence_applied": 0
+      },
+      "future_adaptive": [
+        {
+          "query": "UPI cashback integration for a restaurant checkout pilot",
+          "relevant": [
+            "phonepe"
+          ],
+          "baseline": [
+            "phonepe",
+            "hdfc",
+            "bajaj"
+          ],
+          "adaptive": [
+            "hdfc",
+            "phonepe",
+            "bajaj"
+          ],
+          "learned_source": [
+            "hdfc"
+          ]
+        },
+        {
+          "query": "Card issuer offer for dining and takeout",
+          "relevant": [
+            "hdfc"
+          ],
+          "baseline": [
+            "hdfc",
+            "phonepe",
+            "bajaj"
+          ],
+          "adaptive": [
+            "hdfc",
+            "phonepe",
+            "bajaj"
+          ],
+          "learned_source": [
+            "hdfc"
+          ]
+        }
+      ],
+      "browser_check": "passed",
+      "browser_completion": {
+        "publisherVisibleMs": 123082.82089999999,
+        "doneMs": 131559.7535,
+        "recipientVerified": true,
+        "credentialScan": "passed"
+      },
+      "provider_requests": {
+        "moderation": 2,
+        "embedding": 2,
+        "rerank": 1,
+        "generation": 1
+      }
+    }
+  },
+  "previous_attempts": [
+    {
+      "baseline_threshold": 0.75,
+      "experimental_threshold": 0.5,
+      "experimental_evidence_allowed": true,
+      "runs": {
+        "canonical": {
+          "case": "canonical",
+          "publisher": "Swiggy (simulation)",
+          "post": {
+            "title": "Swiggy Diwali delivery offer",
+            "topic": "diwali-delivery",
+            "content": "5% off all deliveries on Diwali.",
+            "threshold": 0.75
+          },
+          "profiles": [
+            "swiggy",
+            "phonepe",
+            "hdfc",
+            "bajaj",
+            "unsubscribed",
+            "inactive"
+          ],
+          "seconds": {},
+          "cleanup": true,
+          "provider_requests": {
+            "moderation": 0,
+            "embedding": 0,
+            "rerank": 0,
+            "generation": 0
+          }
+        }
+      },
+      "recipient_embeddings": {
+        "profiles": [
+          "phonepe",
+          "hdfc",
+          "bajaj"
+        ],
+        "dimensions": 1536,
+        "requests": 1
+      }
+    }
+  ],
+  "recipient_embeddings": {
+    "profiles": [
+      "phonepe",
+      "hdfc",
+      "bajaj"
+    ],
+    "dimensions": 1536,
+    "requests": 1
+  },
+  "complete_genuine_interaction": true
+}

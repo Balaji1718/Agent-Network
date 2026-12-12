@@ -6,7 +6,28 @@ import type { Plugin } from 'vite';
 const source = new URL('../tests/fixtures/phase-6.6-relevance.json', import.meta.url);
 const scores = new URL('../tests/fixtures/phase-6.6-relevance-results.json', import.meta.url);
 const handoff = new URL('../docs/phase-6.6-handoff.md', import.meta.url);
+const earlier = new URL('../tests/fixtures/routing-score-cases.json', import.meta.url);
+const heldoutLabels = new URL('../tests/fixtures/phase-6.8-holdout.json', import.meta.url);
+const heldoutScores = new URL('../tests/fixtures/phase-6.8-holdout-results.json', import.meta.url);
 const name = 'virtual:recorded-evaluation';
+
+function compileHoldout() {
+  const input = readFileSync(heldoutLabels, 'utf8').replaceAll('\r\n', '\n');
+  const cache = JSON.parse(readFileSync(heldoutScores, 'utf8'));
+  const report = cache.report;
+  if (!report || report.cases_scored !== report.cases_total || createHash('sha256').update(input).digest('hex') !== cache.dataset_sha256) {
+    throw new Error('Phase 6.8 held-out evidence is incomplete or its labels changed.');
+  }
+  return {
+    posts: report.cases_scored, profiles: report.profile_count, relevant: report.label_counts.relevant,
+    hardNegatives: report.label_counts.hard, ambiguous: report.label_counts.ambiguous, ineligible: report.label_counts.ineligible,
+    coverage: report.coverage.fused,
+    thresholds: Object.entries(report.thresholds).map(([threshold, fields]) => {
+      const {tp, fp, fn, precision, recall, f1, notifications, hard_fp} = fields as Record<string, number>;
+      return {threshold: Number(threshold), tp, fp, fn, precision, recall, f1, notifications, hard_fp};
+    }),
+  };
+}
 
 function compileReport() {
   const input = readFileSync(source, 'utf8').replaceAll('\r\n', '\n');
@@ -49,8 +70,12 @@ function compileReport() {
   }
   const total = dataset.cases.length * Object.keys(dataset.profiles).length;
   const count = (kind: 'relevant' | 'hard_negatives' | 'ambiguous') => dataset.cases.reduce((sum, row) => sum + row[kind].length, 0);
+  const earlierCases = JSON.parse(readFileSync(earlier, 'utf8')).cases as { relevant: boolean; rerank_score: number }[];
+  const earlyEvidence = { pairs: earlierCases.length, above: earlierCases.filter(pair => pair.rerank_score >= .75).length,
+    negatives: earlierCases.filter(pair => !pair.relevant).length };
   return { total, relevant: count('relevant'), hardNegatives: count('hard_negatives'), ambiguous: count('ambiguous'),
-    other: total - count('relevant') - count('hard_negatives') - count('ambiguous'), thresholds, benchmarks };
+    other: total - count('relevant') - count('hard_negatives') - count('ambiguous'), thresholds, benchmarks,
+    earlyEvidence, holdout: compileHoldout() };
 }
 
 export function recordedEvaluation(): Plugin {
@@ -59,7 +84,7 @@ export function recordedEvaluation(): Plugin {
     resolveId(id) { if (id === name) return `\0${id}`; },
     load(id) {
       if (id !== `\0${name}`) return;
-      for (const artifact of [source, scores, handoff]) this.addWatchFile(fileURLToPath(artifact));
+      for (const artifact of [source, scores, handoff, earlier, heldoutLabels, heldoutScores]) this.addWatchFile(fileURLToPath(artifact));
       return `export default ${JSON.stringify(compileReport())}`;
     },
   };

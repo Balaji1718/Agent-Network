@@ -6,7 +6,7 @@ from psycopg import Connection
 from .routing_events import StaleClaim
 
 
-def claim_due(connection: Connection, limit: int, lease: timedelta):
+def claim_due(connection: Connection, limit: int, lease: timedelta, *, comment_ids: list[UUID] | None = None):
     return connection.execute(
         """
         WITH due AS (
@@ -15,6 +15,7 @@ def claim_due(connection: Connection, limit: int, lease: timedelta):
                 (status IN ('PENDING', 'RETRY') AND next_attempt_at <= statement_timestamp())
                 OR (status = 'CLAIMED' AND lease_expires_at <= statement_timestamp())
             )
+            AND (%s::uuid[] IS NULL OR comment_id = ANY(%s::uuid[]))
             ORDER BY CASE WHEN status = 'CLAIMED' THEN lease_expires_at ELSE next_attempt_at END,
                 comment_id
             LIMIT %s FOR UPDATE SKIP LOCKED
@@ -27,7 +28,7 @@ def claim_due(connection: Connection, limit: int, lease: timedelta):
         FROM due WHERE job.comment_id = due.comment_id
         RETURNING job.*
         """,
-        (limit, lease),
+        (comment_ids, comment_ids, limit, lease),
     ).fetchall()
 
 

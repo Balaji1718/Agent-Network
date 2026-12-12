@@ -50,3 +50,5 @@ Evaluation compiles historical relevance results from the committed labels and C
 5. Publish or open a visible post in Network Feed. Inspect Routing Lab, look at Notifications, read comments, and open Evaluation. A stopped worker can leave a post pending.
 
 Run `npm.cmd run build`, `npm.cmd test` and `npm.cmd audit` from `frontend`. To regenerate synthetic screenshots, set `AGENT_NETWORK_UI_EVIDENCE=1` and run `npm.cmd test -- -g 'captures representative'`. The genuine browser check uses disposable records and verifies the app against real FastAPI, PostgreSQL and Redis. [Test results and reproduction](phase-6.7-handoff.md)
+
+The Phase 6.8 check publishes through the real composer and reads the resulting routing and approved response data. Its genuine partner-pilot interaction used an isolated 0.50 threshold; the canonical assignment post selected no recipients at the active production threshold of 0.75. Evaluation shows Phase 6.4, 6.6 and the production-format Phase 6.8 holdout as separate historical datasets. [Genuine browser screenshots and results](end-to-end-verification.md#genuine-browser-runs)

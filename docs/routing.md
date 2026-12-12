@@ -81,7 +81,7 @@ Retrieval is restricted to that eligible set:
 3. RRF deduplicates by agent UUID and computes the baseline dense/lexical score as `sum(1 / (k + rank))`, with ranks starting at 1 and default `k=60`. When adaptive retrieval is enabled, its separate rank adds at most `0.20 / (k + rank)`. Dense, adaptive and lexical ranks/similarities and the combined score remain separate evidence. Deterministic UUID ordering breaks ties. Defaults are 50 dense, 50 lexical, 50 adaptive and 50 combined candidates.
 4. Cohere `rerank-v5.0-fast` scores the business post against each candidate's company, industry and interest manifesto. Result indexes are validated and mapped back to agent UUIDs. Scores must be finite and in `[0,1]`.
 
-Only scores `>= 0.75` qualify, with a default maximum of five recipients. The worker does not fill the budget with below-threshold candidates and does not bypass reranking on failure. Threshold and budget remain configurable; the approved threshold is unchanged.
+Only scores `>= 0.75` qualify, with a default maximum of five recipients. The worker does not fill the budget with below-threshold candidates and does not bypass reranking on failure. Threshold and budget remain configurable; the approved threshold is unchanged. The Phase 6.8 production-format holdout measured 1/11 relevant matches at 0.75 and 11/11 at an isolated 0.50. The original terse Swiggy announcement still selected no recipient at 0.75; do not infer a production-default pass from the separate 0.50 pilot. [Threshold and live end-to-end evidence](end-to-end-verification.md)
 
 ## Settings and quotas
 
@@ -177,6 +177,8 @@ Times are wall-clock seconds measured with a monotonic clock. The relay sample i
 The live routing evaluation made 3 Groq moderation, 4 Cohere embedding, and 3 Cohere reranking requests. Redis command counts were not instrumented. The integration suite exercised Redis outage retry, the XADD-before-ack crash window, duplicate stream delivery, pending-entry recovery, poison-entry acknowledgement, stale claims, retry/terminal failure, changed blocking preferences, and rollback of final persistence. All generated database fixtures and matching test Redis keys were absent after cleanup.
 
 ### Known limits
+
+Phase 6.8 evaluated the production newline format. The exact Swiggy announcement had zero selected recipients at 0.75. The independent partner pilot at 0.50 selected one recipient. The production threshold remains 0.75. [Phase 6.8 threshold sweep](end-to-end-verification.md#held-out-relevance)
 
 The sample is intentionally small, and all companies are simulations. The automotive false negative demonstrates that a relevant retrieval candidate can still fail the configured reranking threshold. Trial provider quotas, network variation, tiny cohorts, and model variance limit conclusions from this run. No production-scale recall, 10,000-agent database performance, factuality, adversarial robustness or sub-second routing claim is made. The ranking-only synthetic scale script is not a PostgreSQL ANN benchmark. Adaptive retrieval remains disabled until a larger independently labeled provider evaluation demonstrates value; see the [adaptive learning guide](adaptive-learning.md).
 

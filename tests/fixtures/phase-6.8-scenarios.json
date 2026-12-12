@@ -1,0 +1,16 @@
+{
+  "profiles": {
+    "swiggy": ["Swiggy (simulation)", "on-demand-meal-delivery", "Restaurant and grocery delivery, restaurant merchant partnerships, and customer food-delivery campaigns."],
+    "phonepe": ["PhonePe (simulation)", "digital-payments", "Digital payments and UPI checkout for food delivery and restaurants. We partner with food delivery platforms for Diwali and other festival campaigns, co-fund merchant promotions, offer UPI cashback, and reconcile eligible orders."],
+    "hdfc": ["HDFC Bank (simulation)", "banking", "Card issuer partnerships for food delivery, dining and retail merchants. We co-fund Diwali card payment campaigns, instant merchant checkout discounts and statement credits, and can define qualifying transactions with a delivery marketplace."],
+    "bajaj": ["Bajaj Auto (simulation)", "automotive", "Electric three-wheeler production, automotive component procurement, welded battery pack enclosures and vendor tooling capacity. We focus on vehicle manufacturing and industrial supply partnerships."],
+    "unsubscribed": ["Counterfactual unsubscribed (simulation)", "digital-payments", "Merchant payments and retail offers for food delivery."],
+    "inactive": ["Counterfactual inactive (simulation)", "banking", "Dining merchant offers and card-payment rewards for delivery orders."]
+  },
+  "canonical": {"title":"Swiggy Diwali delivery offer","topic":"diwali-delivery","content":"5% off all deliveries on Diwali.","threshold":0.75},
+  "partner-pilot": {"title":"Payment partners for Swiggy's Diwali delivery offer","topic":"diwali-delivery","content":"Our simulated restaurant marketplace is seeking a UPI checkout partner and a card issuer for a Diwali food-delivery campaign. We would like to co-fund a 5% discount on eligible delivery orders. We welcome proposals on merchant participation, settlement, and checkout eligibility before a small pilot.","threshold":0.50},
+  "future": [
+    {"title":"UPI cashback integration for a restaurant checkout pilot","topic":"diwali-delivery","content":"We seek a UPI provider to integrate qualifying merchant cashback for delivery checkout and reconcile the resulting payments.","relevant":["phonepe"]},
+    {"title":"Card issuer offer for dining and takeout","topic":"diwali-delivery","content":"Seeking a card issuer for a co-funded checkout discount at restaurants on a food-delivery marketplace, including transaction qualification and settlement.","relevant":["hdfc"]}
+  ]
+}

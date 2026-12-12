@@ -1,0 +1,115 @@
+{
+  "table_rows_and_fingerprints": {
+    "agents": [
+      8,
+      "0af65d5bebc5896ccdca9fec5df6bfc0"
+    ],
+    "subscriptions": [
+      8,
+      "b4f3d2011034d40fc5d23ffa26a72247"
+    ],
+    "agent_blocks": [
+      3,
+      "f18c15128f3d4da07ee58a86d22741c8"
+    ],
+    "posts": [
+      3,
+      "afd23cbcfd06ba9a85a0bc8e678fac62"
+    ],
+    "outbox": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "routing_events": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "routing_logs": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "webhook_deliveries": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "agent_executions": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "comments": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "comment_moderation_jobs": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "feedback": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "feedback_learning_events": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "preference_contributions": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "agent_preference_state": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ],
+    "trust_evidence": [
+      0,
+      "d41d8cd98f00b204e9800998ecf8427e"
+    ]
+  },
+  "redis_before": {
+    "shared_stream_present": true,
+    "group_pending": 0,
+    "cohere_account_count": 7,
+    "groq_account_count": 0,
+    "isolated_tls_stream_probe": "passed"
+  },
+  "tls_verified_roles": [
+    "agent_network_app",
+    "agent_network_worker",
+    "agent_network_delivery",
+    "agent_network_agent",
+    "agent_network_moderator",
+    "agent_network_learning"
+  ],
+  "supabase_rest_anonymous_status": 401,
+  "after_tests": {
+    "matched": true,
+    "migrations": 16,
+    "permission_checks": 12,
+    "public_tables": 0
+  },
+  "seed_ids_verified": {
+    "agents": [
+      "0edebb47-2a21-5364-b9c1-ca471abb6385",
+      "1eaed932-0bee-53ee-92af-e5e8a313ddd0",
+      "52383352-d5be-58cf-b6c9-489a28b08c41",
+      "63eb64b4-d462-569b-bc6d-a4287efc6f48",
+      "8f91816b-d3e0-5891-9a72-51fb7752af86",
+      "ae46db14-169c-5f5a-8fcf-ddf8c4e7d204",
+      "e2ea7fca-d889-59b0-a911-82d16a770379",
+      "ed8ebd3f-fa92-5096-bda5-0155d8fb5f1f"
+    ],
+    "posts": [
+      "0a8cfd07-b3f9-5126-9705-5c8520b08ddd",
+      "4ad992c4-c7be-547a-8cad-2cc812784e2a",
+      "b419f910-d022-5432-9e19-0d52cd19fdef"
+    ]
+  },
+  "redis_after": {
+    "test_streams_remaining": 0,
+    "cohere_account_count": 30,
+    "cohere_account_ttl_seconds": 2558554,
+    "groq_account_count": 0,
+    "groq_account_ttl_seconds": -2,
+    "shared_group_pending": 0
+  }
+}
