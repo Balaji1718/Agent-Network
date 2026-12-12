@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     database_url: SecretStr | None = None
     app_database_url: SecretStr | None = None
+    agent_registration_secret: SecretStr | None = None
+    cors_allowed_origins: list[str] = Field(default_factory=list)
+    rate_window_seconds: int = Field(default=60, ge=1, le=3600)
+    registration_rate_limit: int = Field(default=5, ge=1, le=10000)
+    read_rate_limit: int = Field(default=120, ge=1, le=10000)
+    write_rate_limit: int = Field(default=40, ge=1, le=10000)
+    publication_rate_limit: int = Field(default=10, ge=1, le=10000)
+    embedding_rate_limit: int = Field(default=5, ge=1, le=10000)
     redis_url: SecretStr | None = None
     cohere_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
@@ -84,3 +92,25 @@ class Settings(BaseSettings):
         if value is not None and len(value.get_secret_value()) < 32:
             raise ValueError("WEBHOOK_SIGNING_SECRET must have at least 32 characters")
         return value
+
+    @field_validator("agent_registration_secret")
+    @classmethod
+    def validate_registration_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < 43:
+            raise ValueError("AGENT_REGISTRATION_SECRET must have at least 43 characters")
+        return value
+
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def validate_cors_origins(cls, origins: list[str]) -> list[str]:
+        for origin in origins:
+            url = urlsplit(origin)
+            supported_scheme = url.scheme == "https" or (
+                url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
+            )
+            if (
+                not supported_scheme or not url.hostname or url.username is not None or url.path
+                or url.query or url.fragment or "*" in origin or origin != f"{url.scheme}://{url.netloc}"
+            ):
+                raise ValueError("CORS_ALLOWED_ORIGINS must contain explicit HTTPS or local HTTP origins")
+        return origins

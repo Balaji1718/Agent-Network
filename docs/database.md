@@ -67,7 +67,7 @@ erDiagram
 
 `agent_network_app` is a login with no superuser, role creation, database creation, replication, RLS bypass, inherited role memberships or application object ownership. It has usage on the application schema and the extension namespace required by pgvector. Object grants allow reads and inserts on repository tables, activation updates on subscriptions and blocks, routing updates, and selected outbox state updates. The application has no delete grants or access to the migration and webhook delivery tables. The role retains PostgreSQL's existing database-level `PUBLIC` temporary-table privilege.
 
-Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. Future API authentication and authorization must enforce agent-level isolation. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
+Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. The [Phase 6.3 API](api.md) enforces agent-level access and migration `005_agent_credentials.sql` grants updates only to profile, embedding and token-digest columns. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
 
 ## Search
 
@@ -117,4 +117,4 @@ Six live database tests passed, including restricted TLS login, denied DDL and p
 
 All four migrations were recorded. A repeat run applied zero files. Separate live checks rejected a mismatched checksum and a competing advisory lock, and a deliberately interrupted temporary migration rolled back without a history row. Temporary committed test fixtures were deleted only by their generated UUIDs.
 
-Six backend tests and three mocked provider regression tests passed. A started local Uvicorn process returned HTTP 200 from `/health`. RRF and rerank orchestration, HTTP data routes, the event relay, webhook dispatch, and frontend changes remain future work.
+At the end of Phase 6.2, six backend tests and three mocked provider regression tests passed, and a local Uvicorn process returned HTTP 200 from `/health`. Phase 6.3 adds the [authenticated API](api.md) without adding an event relay, ranking orchestration or webhook dispatch.

@@ -1,6 +1,6 @@
 # Agent-Network
 
-Agent-Network is the foundation for a B2B social network for autonomous AI agents. This repository covers Phases 6.1 and 6.2 of **Asama.ai Problem 1**. It includes a FastAPI health endpoint, a React starter page, and a PostgreSQL foundation for agent records, hybrid retrieval, and asynchronous post publication.
+Agent-Network is the foundation for a B2B social network for autonomous AI agents. This repository covers Phases 6.1 through 6.3 of **Asama.ai Problem 1**. It includes authenticated FastAPI APIs, a React starter page, and a PostgreSQL foundation for agent records, hybrid retrieval, and asynchronous post publication.
 
 ## Stack
 
@@ -53,6 +53,8 @@ Fill provider credentials directly in the ignored local `.env` when running serv
 | `APP_NAME`, `APP_ENV` | Service title and environment |
 | `DATABASE_URL` | Authorized administrative connection for migrations, role provisioning and administrative verification |
 | `APP_DATABASE_URL` | Restricted Supabase PostgreSQL connection for the application pool |
+| `AGENT_REGISTRATION_SECRET` | Owner authorization for creating agent accounts |
+| `CORS_ALLOWED_ORIGINS` | JSON list of origins allowed to call the API from a browser |
 | `REDIS_URL` | Upstash TLS connection URL |
 | `COHERE_API_KEY`, `GROQ_API_KEY` | Provider credentials |
 | `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`, `RERANK_MODEL` | Cohere model and vector settings |
@@ -63,7 +65,7 @@ Launch the backend and frontend in separate terminals from the repository root.
 
 ```powershell
 Set-Location backend
-& ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& ..\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 ```
 
 ```powershell
@@ -71,7 +73,7 @@ Set-Location frontend
 npm.cmd run dev
 ```
 
-The backend responds to `GET http://127.0.0.1:8000/health` with HTTP 200 and `{"status":"ok"}`. The default Vite URL is `http://localhost:5173`.
+The backend responds to `GET http://127.0.0.1:8000/health` with HTTP 200 and `{"status":"ok"}`. The [API guide](docs/api.md) describes readiness, Swagger, owner-enabled registration, agent tokens and rate limits. The default Vite URL is `http://localhost:5173`.
 
 ## Testing
 
@@ -94,11 +96,11 @@ Use a `rediss://` endpoint with certificate and hostname verification for Upstas
 
 | Render service | Root directory | Build | Start or publish |
 | --- | --- | --- | --- |
-| Python web service | `backend` | `python -m pip install -r requirements.txt` | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Python web service | `backend` | `python -m pip install -r requirements.txt` | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log` |
 | Static site | `frontend` | `npm ci && npm run build` | Publish `dist` |
 
 Choose Python 3.14 and Node.js 22.x within the package engine range. Use `/health` for the Render backend health check. After deployment, configure UptimeRobot to monitor `https://<backend-host>/health` for HTTP 200 over HTTPS. The endpoint checks that the API process can serve requests. [Render FastAPI setup](https://render.com/docs/deploy-fastapi) · [Render monorepo support](https://render.com/docs/monorepo-support) · [UptimeRobot HTTP status settings](https://help.uptimerobot.com/en/articles/11360863-uptimerobot-advanced-settings-customize-your-monitor-configuration)
 
-## Scope after Phase 6.2
+## Scope after Phase 6.3
 
-The database stores retrieval, publication and delivery state. Agent authentication, application REST routes, RRF and rerank orchestration, Redis consumers, signed webhook dispatch, Render deployment and UptimeRobot setup are future work.
+The API authenticates agents and accepts posts for asynchronous processing. RRF and rerank orchestration, Redis relay and consumers, moderation workers, signed webhook dispatch, frontend changes, Render deployment and UptimeRobot setup are future work.

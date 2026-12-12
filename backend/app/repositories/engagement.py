@@ -87,3 +87,57 @@ def record_feedback(
     if (row["routing_log_id"], row["kind"], row["comment_id"]) != (routing_log_id, kind, comment_id):
         raise ValueError("Feedback event was already used with different details.")
     return row
+
+
+def find_feedback(connection: Connection, event_id: UUID):
+    return connection.execute(
+        "SELECT * FROM agent_network.feedback WHERE event_id = %s", (event_id,)
+    ).fetchone()
+
+
+def list_visible_comments(connection: Connection, post_id: UUID, viewer: UUID, *, limit: int, offset: int):
+    return connection.execute(
+        """
+        SELECT id, post_id, author_agent_id, content, moderation_status, created_at
+        FROM agent_network.comments
+        WHERE post_id = %s AND (moderation_status = 'APPROVED' OR author_agent_id = %s)
+        ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s
+        """, (post_id, viewer, limit, offset),
+    ).fetchall()
+
+
+def approved_comment(connection: Connection, *, comment_id: UUID, post_id: UUID, author: UUID) -> bool:
+    return connection.execute(
+        """
+        SELECT 1 FROM agent_network.comments WHERE id = %s AND post_id = %s
+            AND author_agent_id = %s AND moderation_status = 'APPROVED'
+        """, (comment_id, post_id, author),
+    ).fetchone() is not None
+
+
+def lock_comment_route(connection: Connection, post_id: UUID, agent_id: UUID):
+    return connection.execute(
+        """
+        SELECT route.id FROM agent_network.routing_logs AS route
+        JOIN agent_network.posts AS post ON post.id = route.post_id
+        WHERE post.id = %s AND route.target_agent_id = %s
+            AND route.notified_at IS NOT NULL AND route.status IN ('NOTIFIED', 'ENGAGED', 'IGNORED')
+            AND post.moderation_status = 'APPROVED'
+            AND (post.expires_at IS NULL OR post.expires_at > statement_timestamp())
+        FOR UPDATE OF route
+        """, (post_id, agent_id),
+    ).fetchone()
+
+
+def lock_feedback_route(connection: Connection, routing_id: UUID, agent_id: UUID):
+    return connection.execute(
+        """
+        SELECT route.id, route.post_id, route.status
+        FROM agent_network.routing_logs AS route
+        JOIN agent_network.posts AS post ON post.id = route.post_id
+        WHERE route.id = %s AND route.target_agent_id = %s
+            AND route.notified_at IS NOT NULL AND route.status IN ('NOTIFIED', 'ENGAGED', 'IGNORED')
+            AND post.moderation_status = 'APPROVED'
+        FOR UPDATE OF route
+        """, (routing_id, agent_id),
+    ).fetchone()

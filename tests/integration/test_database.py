@@ -313,5 +313,5 @@ def test_migration_history_is_repeatable(settings):
             "SELECT version,filename,checksum FROM agent_network.schema_migrations ORDER BY version"
         ).fetchall()
         verify_history(rows, files)
-        assert len(rows) == len(files) == 4
-        assert migrate(administrator, files) == (4, 0)
+        assert len(rows) == len(files)
+        assert migrate(administrator, files) == (len(files), 0)
