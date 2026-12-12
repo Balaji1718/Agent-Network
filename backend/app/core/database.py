@@ -15,17 +15,19 @@ class ApplicationDatabaseError(RuntimeError):
 
 def configure_connection(connection: Connection, *, role: str) -> None:
     with connection.transaction():
-        identity = connection.execute("SELECT current_user AS role").fetchone()
+        identity = connection.execute(
+            "SELECT current_user AS role, "
+            "set_config('search_path', 'pg_catalog, extensions', false), "
+            "set_config('statement_timeout', '15s', false), "
+            "set_config('lock_timeout', '5s', false)"
+        ).fetchone()
         if identity["role"] != role or not connection.pgconn.ssl_in_use:
             raise ApplicationDatabaseError("Expected the restricted database identity over TLS.")
-        connection.execute("SET search_path TO pg_catalog, extensions")
-        connection.execute("SET statement_timeout TO '15s'")
-        connection.execute("SET lock_timeout TO '5s'")
         register_vector(connection)
 
 
 def create_application_pool(settings: Settings) -> ConnectionPool:
-    return restricted_pool(settings.app_database_url, "agent_network_app", "APP_DATABASE_URL")
+    return restricted_pool(settings.app_database_url, "agent_network_app", "APP_DATABASE_URL", min_size=1, max_size=6)
 
 
 def create_worker_pool(settings: Settings) -> ConnectionPool:
@@ -54,7 +56,9 @@ def create_learning_pool(settings: Settings) -> ConnectionPool:
     )
 
 
-def restricted_pool(url, role: str, setting: str) -> ConnectionPool:
+def restricted_pool(
+    url, role: str, setting: str, *, min_size: int = 0, max_size: int = 4, timeout: float = 20,
+) -> ConnectionPool:
     if url is None:
         raise ApplicationDatabaseError(f"{setting} is required for database operations.")
     dsn = url.get_secret_value()
@@ -65,10 +69,10 @@ def restricted_pool(url, role: str, setting: str) -> ConnectionPool:
     if options.get("user", "").split(".", 1)[0] != role or options.get("sslmode") != "verify-full":
         raise ApplicationDatabaseError(f"{setting} must use the restricted role and verify-full TLS.")
     return ConnectionPool(
-        dsn, open=False, name=role, min_size=0, max_size=4, max_waiting=16,
-        timeout=8, reconnect_timeout=12, configure=partial(configure_connection, role=role),
+        dsn, open=False, name=role, min_size=min_size, max_size=max_size, max_waiting=16,
+        timeout=timeout, reconnect_timeout=20, configure=partial(configure_connection, role=role),
         kwargs={
-            "row_factory": dict_row, "connect_timeout": 8, "sslmode": "verify-full",
+            "row_factory": dict_row, "connect_timeout": 10, "sslmode": "verify-full",
             "sslrootcert": options.get("sslrootcert", "system"),
         },
     )

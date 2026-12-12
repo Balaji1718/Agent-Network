@@ -37,7 +37,7 @@ def publish_post(
     post_id = uuid5(PUBLICATION_NAMESPACE, f"{agent.id}:{idempotency_key}") if idempotency_key is not None else None
     waiting_started = perf_counter()
     try:
-        connection = pool.getconn(timeout=8)
+        connection = pool.getconn(timeout=getattr(pool, "timeout", 20))
     except PoolTimeout:
         telemetry = getattr(request.state, "db_telemetry", None)
         if telemetry is not None:

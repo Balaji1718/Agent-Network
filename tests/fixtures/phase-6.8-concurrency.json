@@ -17,17 +17,17 @@
       "completed": 1,
       "queued_deliveries": 1,
       "delivery_processing": "not run; queued jobs only",
-      "acceptance_median_seconds": 4.4198,
-      "acceptance_max_seconds": 4.867,
-      "outbox_created_to_published_median_seconds": 14.9709,
-      "redis_published_to_accepted_median_seconds": 1.1414,
-      "ledger_accepted_to_complete_median_seconds": 10.7644,
+      "acceptance_median_seconds": 3.7269,
+      "acceptance_max_seconds": 4.3716,
+      "outbox_created_to_published_median_seconds": 11.58,
+      "redis_published_to_accepted_median_seconds": 1.1157,
+      "ledger_accepted_to_complete_median_seconds": 11.4291,
       "recorded_stage_seconds": {
-        "relay": 9.286,
-        "consume": 1.267,
-        "routing": 10.5108
+        "relay": 8.3372,
+        "consume": 1.1838,
+        "routing": 11.2106
       },
-      "elapsed_seconds": 52.4293
+      "elapsed_seconds": 47.0027
     },
     {
       "logical_publications": 5,
@@ -45,53 +45,45 @@
       "completed": 5,
       "queued_deliveries": 5,
       "delivery_processing": "not run; queued jobs only",
-      "acceptance_median_seconds": 9.4342,
-      "acceptance_max_seconds": 11.8002,
-      "outbox_created_to_published_median_seconds": 10.1104,
-      "redis_published_to_accepted_median_seconds": 4.5109,
-      "ledger_accepted_to_complete_median_seconds": 22.5148,
+      "acceptance_median_seconds": 7.2663,
+      "acceptance_max_seconds": 9.7568,
+      "outbox_created_to_published_median_seconds": 12.3146,
+      "redis_published_to_accepted_median_seconds": 4.2804,
+      "ledger_accepted_to_complete_median_seconds": 25.1231,
       "recorded_stage_seconds": {
-        "relay": 6.6405,
-        "consume": 3.0048,
-        "routing": 29.9405
+        "relay": 6.3233,
+        "consume": 2.829,
+        "routing": 34.0237
       },
-      "elapsed_seconds": 69.2073
-    }
-  ],
-  "earlier_successful_10_post_workload": {
-    "evidence_note": "Captured from the earlier successful full 1/5/10 run before outbox-attempt retries were recorded. The delivery worker was not run.",
-    "logical_publications": 10,
-    "http_accepted": 10,
-    "publication_failures": 0,
-    "duplicate_suppressed": 0,
-    "outbox_count": 10,
-    "routing_workers": 2,
-    "outbox_failures": 0,
-    "stream_rejections": 0,
-    "routing_failures": 0,
-    "outbox_retries": null,
-    "routing_retries": 0,
-    "acked": 10,
-    "completed": 10,
-    "queued_deliveries": 10,
-    "delivery_processing": "not run; queued jobs only",
-    "acceptance_median_seconds": 13.5671,
-    "acceptance_max_seconds": 17.4041,
-    "outbox_created_to_published_median_seconds": 14.5332,
-    "redis_published_to_accepted_median_seconds": 6.7759,
-    "ledger_accepted_to_complete_median_seconds": 31.1314,
-    "recorded_stage_seconds": {
-      "relay": 10.606,
-      "consume": 3.8548,
-      "routing": 48.4096
+      "elapsed_seconds": 71.5333
     },
-    "elapsed_seconds": 98.0138
-  },
-  "followup_pool_timeout": {
-    "workload": 5,
-    "response_status": 503,
-    "dependency_error": "PoolTimeout",
-    "api_warmup_and_readiness_passed": true,
-    "fixture_cleanup_verified": true
-  }
+    {
+      "logical_publications": 10,
+      "http_accepted": 10,
+      "publication_failures": 0,
+      "duplicate_suppressed": 0,
+      "outbox_count": 10,
+      "routing_workers": 2,
+      "outbox_failures": 0,
+      "stream_rejections": 0,
+      "routing_failures": 0,
+      "outbox_retries": 0,
+      "routing_retries": 0,
+      "acked": 10,
+      "completed": 10,
+      "queued_deliveries": 10,
+      "delivery_processing": "not run; queued jobs only",
+      "acceptance_median_seconds": 10.098,
+      "acceptance_max_seconds": 13.4835,
+      "outbox_created_to_published_median_seconds": 13.4101,
+      "redis_published_to_accepted_median_seconds": 7.3158,
+      "ledger_accepted_to_complete_median_seconds": 34.6994,
+      "recorded_stage_seconds": {
+        "relay": 11.3923,
+        "consume": 4.2476,
+        "routing": 53.8897
+      },
+      "elapsed_seconds": 98.1818
+    }
+  ]
 }

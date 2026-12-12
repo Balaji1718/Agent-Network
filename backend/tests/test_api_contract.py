@@ -113,7 +113,7 @@ def test_publication_timing_releases_pool_connection_after_success(monkeypatch):
             self.returned = []
 
         def getconn(self, *, timeout):
-            assert timeout == 8
+            assert timeout == 20
             return self.connection
 
         def putconn(self, connection):
@@ -226,7 +226,7 @@ def test_authentication_pool_timeout_records_acquisition_stage():
 def test_publication_pool_timeout_records_acquisition_stage():
     class Pool:
         def getconn(self, *, timeout):
-            assert timeout == 8
+            assert timeout == 20
             raise PoolTimeout("pool exhausted")
 
     request = Request({

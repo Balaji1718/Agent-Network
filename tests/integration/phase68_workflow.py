@@ -172,6 +172,8 @@ def clear_fixture(settings, redis, ids):
             ('agent_executions','delivery_id',delivery_ids), ('comment_moderation_jobs','comment_id',comment_ids),
             ('feedback_learning_events','routing_log_id',route_ids), ('preference_contributions','routing_log_id',route_ids),
             ('feedback','routing_log_id',route_ids), ('comments','id',comment_ids), ('webhook_deliveries','id',delivery_ids),
+            ('routing_assessments','event_id',event_ids), ('routing_assessments','post_id',post_ids),
+            ('routing_assessments','target_agent_id',list(ids.values())),
             ('routing_logs','id',route_ids), ('routing_events','event_id',event_ids), ('outbox','id',event_ids), ('posts','id',post_ids),
             ('agent_preference_state','agent_id',list(ids.values())), ('subscriptions','agent_id',list(ids.values())),
             ('agent_blocks','blocking_agent_id',list(ids.values())), ('agents','id',list(ids.values())),
