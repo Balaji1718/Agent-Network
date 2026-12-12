@@ -1,4 +1,4 @@
-"""Provision a restricted application or worker login in the ignored local .env."""
+"""Provision one restricted service login in the ignored local .env."""
 
 import argparse
 import json
@@ -16,6 +16,16 @@ from scripts.database_admin import APP_ROLE, PROJECT_REF, DatabaseAdminError, ad
 from scripts.verify_services import LocalSettings
 
 WORKER_ROLE = "agent_network_worker"
+DELIVERY_ROLE = "agent_network_delivery"
+AGENT_ROLE = "agent_network_agent"
+MODERATOR_ROLE = "agent_network_moderator"
+ROLE_SETTINGS = {
+    APP_ROLE: "APP_DATABASE_URL",
+    WORKER_ROLE: "WORKER_DATABASE_URL",
+    DELIVERY_ROLE: "DELIVERY_DATABASE_URL",
+    AGENT_ROLE: "AGENT_RUNTIME_DATABASE_URL",
+    MODERATOR_ROLE: "MODERATOR_DATABASE_URL",
+}
 
 
 def check_login(url: str, role: str, field: str) -> None:
@@ -59,7 +69,7 @@ def install_url(url: str, field: str) -> None:
 
 
 def provision(settings: LocalSettings, role_name: str = APP_ROLE) -> None:
-    field = "WORKER_DATABASE_URL" if role_name == WORKER_ROLE else "APP_DATABASE_URL"
+    field = ROLE_SETTINGS[role_name]
     pending = PROJECT_ENV_FILE.with_name(f".env.{role_name.replace('_', '-')}.pending")
     with admin_connection(settings) as connection, migration_lock(connection):
         role = connection.execute(
@@ -109,10 +119,15 @@ def provision(settings: LocalSettings, role_name: str = APP_ROLE) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--worker", action="store_true", help="Provision the restricted routing worker.")
+    roles = parser.add_mutually_exclusive_group()
+    roles.add_argument("--worker", action="store_const", const=WORKER_ROLE, dest="role")
+    roles.add_argument("--delivery", action="store_const", const=DELIVERY_ROLE, dest="role")
+    roles.add_argument("--agent", action="store_const", const=AGENT_ROLE, dest="role")
+    roles.add_argument("--moderator", action="store_const", const=MODERATOR_ROLE, dest="role")
     args = parser.parse_args()
     try:
-        provision(LocalSettings(), WORKER_ROLE if args.worker else APP_ROLE)
+        role = args.role or APP_ROLE
+        provision(LocalSettings(), role)
     except DatabaseAdminError as error:
         print(error)
         return 1
@@ -120,7 +135,7 @@ def main() -> int:
         state = getattr(error, "sqlstate", None) or "unavailable"
         print(f"Restricted role provisioning could not finish (SQLSTATE {state}). Check TLS, login and the ignored pending file.")
         return 1
-    print("Restricted session-pooler login authenticated with verify-full TLS and expected schema privileges.")
+    print(f"{role} authenticated with verify-full TLS and expected restricted privileges.")
     return 0
 
 

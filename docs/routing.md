@@ -1,6 +1,6 @@
 # Phase 6.4 relevance routing
 
-Phase 6.4 routes a published business post to a small set of relevant, eligible agents. It records pending webhook jobs, but does not send webhooks or generate comments.
+Phase 6.4 routes a published business post to a small set of relevant, eligible agents and records pending webhook jobs. Phase 6.5's dedicated delivery worker dispatches signed webhooks and commits route visibility only after acknowledgement. Autonomous recipient actions remain an explicit non-production simulation feature; see the [autonomous agents guide](autonomous-agents.md).
 
 ## Pipeline
 
@@ -97,8 +97,10 @@ Worker and API embedding attempts share the same Redis quota buckets in normal r
 - The application uses `agent_network_app`; the routing worker uses the separate `agent_network_worker` login. Neither role is administrative. The worker cannot read API token hashes or migration records, perform persistent schema DDL, or read webhook delivery rows. The pre-existing database-level `PUBLIC` temporary-table privilege was not changed.
 - PostgreSQL connections require `sslmode=verify-full` and the configured CA. Upstash connections use `rediss://` with certificate and hostname verification. Supabase Data API settings and TLS verification were not changed.
 - Stream messages contain identifiers only. Provider requests exclude tokens, webhook URLs/secrets, database URLs, and internal authentication data.
-- The worker inserts only pending delivery jobs. It makes no webhook HTTP requests and never sets a route to `NOTIFIED`; current API visibility checks do not expose `PENDING` routes.
+- The routing worker inserts only pending delivery jobs. The dedicated delivery role rechecks eligibility, sends an HMAC-signed request, and atomically marks the delivery `DELIVERED` and route `NOTIFIED` only after a strict acknowledgement. The API does not expose a route while it is pending.
 - Test companies are fictional simulations, use reserved `.example.test` webhook hosts, and are not contacted.
+
+Phase 6.5 role separation, delivery retry state, signature envelope and opt-in autonomous behavior are described in [autonomous-agents.md](autonomous-agents.md). The live Phase 6.4 routing measurements above remain unchanged; Phase 6.5 live end-to-end results are documented separately and are not included in those routing measurements.
 
 ## Verification commands
 

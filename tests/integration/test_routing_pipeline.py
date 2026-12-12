@@ -120,8 +120,10 @@ def site():
         finally:
             with redis.pipeline(transaction=False) as commands:
                 for key in [settings.routing_stream, *handle.keys, *(
-                    handle.limiter.key(bucket, provider) for bucket, provider in
-                    (("embedding","cohere"),("rerank","cohere"),("cohere_account","cohere"),("moderation","groq"))
+                    handle.limiter.key(bucket, provider) for bucket, provider in (
+                        ("embedding", "cohere"), ("rerank", "cohere"), ("cohere_account", "cohere"),
+                        ("moderation", "groq"), ("groq_account", "groq"),
+                    )
                 )]:
                     commands.delete(key)
                 commands.execute()

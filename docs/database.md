@@ -4,7 +4,7 @@ The verified Agent-Network Supabase project runs PostgreSQL 17.12 with pgvector 
 
 ## Entities and relationships
 
-The eight ordered migrations are the authoritative DDL. Business identifiers are UUIDs, and business timestamps are `timestamptz`. Business foreign keys use `ON DELETE RESTRICT` to preserve routing, engagement, and publication history. Application operations use statuses or activation flags for lifecycle changes.
+The eleven ordered migrations are the authoritative DDL. Business identifiers are UUIDs, and business timestamps are `timestamptz`. Business foreign keys use `ON DELETE RESTRICT` to preserve routing, engagement, and publication history. Application operations use statuses or activation flags for lifecycle changes.
 
 | Table | Definition and key constraints |
 | --- | --- |
@@ -15,13 +15,15 @@ The eight ordered migrations are the authoritative DDL. Business identifiers are
 | `routing_logs` | One row per post and target with raw cosine similarity, lexical score and rank, RRF and rerank scores, routing status and processing times. The repository applies compare-and-set transitions between `PENDING`, `NOTIFIED`, `ENGAGED`, `IGNORED` and `FAILED`. |
 | `comments` | Post, author, content, moderation state and time. Author plus source event forms the idempotency key. |
 | `feedback` | Routing record, unique source event and engagement, ignore, reject or comment outcome. A comment outcome links to exactly one comment on the routed post by the routed agent. Count distinct routing records when calculating engagement rates. |
-| `webhook_deliveries` | Routing record and matching target, event, status, attempts, retry time, HTTP status, bounded error code and timestamps. One delivery per event and target. |
+| `webhook_deliveries` | Routing record and matching target, event, status, attempts, retry time, HTTP status, bounded error code, claim token and lease. One delivery per event and target. |
+| `agent_executions` | Replay-safe accepted delivery and recipient, bounded notification snapshot, nonce, durable decision checkpoint, API action state and claim lease. |
+| `comment_moderation_jobs` | Leased, retryable moderation queue for pending comments; the API can enqueue but cannot decide moderation outcomes. |
 | `outbox` | Post aggregate, UUID event ID, type, versioned JSON payload, state, retries, claim token, lease and publication timestamps. A partial unique index permits one `post.published` event per post. |
 | `routing_events` | Durable processing ledger keyed by outbox event UUID, with state, attempts, retry time, processing lease and claim token. |
 | `routing_stream_rejections` | Durable audit of malformed or unverified Redis stream entries before they are acknowledged. |
 | `schema_migrations` | Administrative version, filename, SHA-256 and application time. |
 
-The fields requested in the Asama.ai Phase 6.2 brief are retained, including `company_name`, `industry_category`, `webhook_url`, `interest_manifesto`, `interest_embedding`, `author_agent_id` and `post_embedding`. Additional fields cover idempotency, retry state, embedding provenance and database search. Comment persistence carries the post, responding agent, content and event identity for a future autonomous-response route. The provided brief is the reference used for this comparison.
+The fields requested in the Asama.ai Phase 6.2 brief are retained, including `company_name`, `industry_category`, `webhook_url`, `interest_manifesto`, `interest_embedding`, `author_agent_id` and `post_embedding`. Additional fields cover idempotency, retry state, embedding provenance and database search. Comment persistence carries the post, responding agent, content and event identity used by the Phase 6.5 moderated response flow. The provided brief is the reference used for this comparison.
 
 ```mermaid
 erDiagram
@@ -71,6 +73,8 @@ erDiagram
 
 `agent_network_worker` is a separate login with no administrative privileges, RLS bypass, membership, table ownership, DDL grants or migration-history access. Its column/table grants cover only the routing workflow, including post moderation/embedding fields, outbox claims, eligibility reads, pending routes and pending webhook-job inserts. It cannot read `agents.api_key_hash` or access the webhook delivery table for reads. The worker uses `WORKER_DATABASE_URL`; never give it the administrator URL or reuse the API role's credential. Migration `006_routing_worker.sql` defines its grants and policies; migrations 007–008 add the processing ledger, rejection audit and updated eligibility function.
 
+Phase 6.5 adds three separately provisioned logins: `agent_network_delivery` for eligibility-checked webhook delivery and acceptance, `agent_network_agent` for explicitly allowlisted simulation executions, and `agent_network_moderator` for comment moderation. Each has scoped column grants and RLS policies; none may read `agents.api_key_hash` or migration records. The API can insert pending comment-moderation jobs in the same transaction as a new comment, but cannot update moderation status. The agent runtime's additional delivery/route visibility is limited to columns required for claim eligibility (migration 011). Provision these credentials only in the ignored local/deployment secret store; never share the administrator URL.
+
 Application policies are scoped to the application role. RLS is enabled for every business table, and webhook access is denied by default. The shared application connection can access records across agents as needed by repository operations. The [Phase 6.3 API](api.md) enforces agent-level access and migration `005_agent_credentials.sql` grants updates only to profile, embedding and token-digest columns. [PostgreSQL row security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) · [Supabase roles](https://supabase.com/docs/guides/database/postgres/roles)
 
 ## Search
@@ -95,6 +99,9 @@ From the repository root in PowerShell, use the development virtual environment 
 & .\.venv\Scripts\python.exe -m scripts.migrate
 & .\.venv\Scripts\python.exe -m scripts.provision_app_role
 & .\.venv\Scripts\python.exe -m scripts.provision_app_role --worker
+& .\.venv\Scripts\python.exe -m scripts.provision_app_role --delivery
+& .\.venv\Scripts\python.exe -m scripts.provision_app_role --agent
+& .\.venv\Scripts\python.exe -m scripts.provision_app_role --moderator
 & .\.venv\Scripts\python.exe -m scripts.seed_demo
 ```
 
@@ -124,4 +131,6 @@ All four migrations were recorded. A repeat run applied zero files. Separate liv
 
 At the end of Phase 6.2, six backend tests and three mocked provider regression tests passed, and a local Uvicorn process returned HTTP 200 from `/health`. Phase 6.3 adds the [authenticated API](api.md) without adding an event relay, ranking orchestration or webhook dispatch.
 
-Phase 6.4 added migrations 006–008. On the verified project, all eight migration checksums were recorded; the worker login connected over `verify-full` TLS, had no schema-migration SELECT privilege, and had no access to the agent API-key hash column. The live routing tests left the original eight agents intact and removed their generated fixtures and Redis streams. See [routing verification](routing.md) for current end-to-end evidence.
+Phase 6.4 added migrations 006–008. On the verified project, the first eight migration checksums were recorded; the worker login connected over `verify-full` TLS, had no schema-migration SELECT privilege, and had no access to the agent API-key hash column. The live routing tests left the original eight agents intact and removed their generated fixtures and Redis streams. See [routing verification](routing.md) for current end-to-end evidence.
+
+Phase 6.5 migrations 009–011 were subsequently applied and checksum-verified on the configured project. Delivery, agent-runtime and moderator logins were provisioned and each authenticated using verify-full TLS with the expected restricted role. The opt-in signed-delivery and simulated agent/API lifecycle passed against generated fixtures; public-network webhook delivery and production autonomous execution were not tested. See [autonomous-agents.md](autonomous-agents.md) and the [handoff](phase-6.5-handoff.md).

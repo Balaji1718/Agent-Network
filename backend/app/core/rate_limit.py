@@ -42,12 +42,17 @@ class RateLimiter:
 
 
 def provider_delay(limiter, settings: Settings, operation: str) -> int:
-    provider = "groq" if operation == "moderation" else "cohere"
+    provider = "groq" if operation in {"moderation", "generation"} else "cohere"
     wait = limiter.consume(
         operation, provider, limit=getattr(settings, f"{operation}_rate_limit"), window=settings.rate_window_seconds,
     )
-    if wait or provider == "groq":
+    if wait:
         return wait
+    if provider == "groq":
+        return limiter.consume(
+            "groq_account", provider, limit=settings.groq_account_rate_limit,
+            window=settings.groq_account_window_seconds,
+        )
     return limiter.consume(
         "cohere_account", provider, limit=settings.cohere_account_rate_limit,
         window=settings.cohere_account_window_seconds,

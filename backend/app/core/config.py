@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import parse_qs, urlsplit
+from uuid import UUID
 
 from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,7 +22,13 @@ class Settings(BaseSettings):
     database_url: SecretStr | None = None
     app_database_url: SecretStr | None = None
     worker_database_url: SecretStr | None = None
+    delivery_database_url: SecretStr | None = None
+    agent_runtime_database_url: SecretStr | None = None
+    moderator_database_url: SecretStr | None = None
     agent_registration_secret: SecretStr | None = None
+    trusted_platform_api_url: str = "http://127.0.0.1:8000"
+    simulation_mode: bool = False
+    simulation_agent_ids: list[UUID] = Field(default_factory=list)
     cors_allowed_origins: list[str] = Field(default_factory=list)
     rate_window_seconds: int = Field(default=60, ge=1, le=3600)
     registration_rate_limit: int = Field(default=5, ge=1, le=10000)
@@ -31,6 +38,9 @@ class Settings(BaseSettings):
     embedding_rate_limit: int = Field(default=5, ge=1, le=10000)
     rerank_rate_limit: int = Field(default=4, ge=1, le=10000)
     moderation_rate_limit: int = Field(default=3, ge=1, le=10000)
+    generation_rate_limit: int = Field(default=2, ge=1, le=10000)
+    groq_account_rate_limit: int = Field(default=10, ge=1, le=100000)
+    groq_account_window_seconds: int = Field(default=60, ge=1, le=2678400)
     cohere_account_rate_limit: int = Field(default=900, ge=1, le=100000)
     cohere_account_window_seconds: int = Field(default=2592000, ge=1, le=2678400)
     routing_stream: str = Field(default="agent-network:routing:v1", pattern=r"^[a-zA-Z0-9:_-]{1,120}$")
@@ -44,6 +54,24 @@ class Settings(BaseSettings):
     worker_max_attempts: int = Field(default=5, ge=1, le=20)
     worker_retry_base_seconds: float = Field(default=2, gt=0, le=300)
     worker_retry_max_seconds: float = Field(default=120, ge=1, le=3600)
+    delivery_batch_size: int = Field(default=2, ge=1, le=10)
+    delivery_poll_seconds: float = Field(default=5, ge=0.5, le=60)
+    delivery_idle_max_seconds: float = Field(default=60, ge=5, le=300)
+    delivery_lease_seconds: int = Field(default=60, ge=2, le=600)
+    delivery_max_attempts: int = Field(default=5, ge=1, le=20)
+    delivery_retry_base_seconds: float = Field(default=2, gt=0, le=300)
+    delivery_retry_max_seconds: float = Field(default=120, ge=1, le=3600)
+    webhook_connect_timeout_seconds: float = Field(default=3, ge=0.2, le=15)
+    webhook_response_timeout_seconds: float = Field(default=5, ge=0.5, le=30)
+    webhook_max_response_bytes: int = Field(default=8192, ge=256, le=65536)
+    webhook_max_request_bytes: int = Field(default=32768, ge=1024, le=65536)
+    webhook_signature_window_seconds: int = Field(default=300, ge=30, le=3600)
+    agent_execution_batch_size: int = Field(default=2, ge=1, le=10)
+    agent_execution_lease_seconds: int = Field(default=120, ge=2, le=900)
+    agent_execution_max_attempts: int = Field(default=3, ge=1, le=10)
+    agent_comment_poll_seconds: int = Field(default=5, ge=1, le=60)
+    moderation_batch_size: int = Field(default=2, ge=1, le=10)
+    comment_max_length: int = Field(default=2000, ge=1, le=4000)
     provider_timeout_seconds: float = Field(default=12, ge=1, le=30)
     dense_candidate_limit: int = Field(default=50, ge=1, le=200)
     lexical_candidate_limit: int = Field(default=50, ge=1, le=200)
@@ -81,18 +109,28 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL sslmode must be verify-full when specified")
         return value
 
-    @field_validator("app_database_url", "worker_database_url")
+    @field_validator(
+        "app_database_url", "worker_database_url", "delivery_database_url",
+        "agent_runtime_database_url", "moderator_database_url",
+    )
     @classmethod
     def validate_restricted_database_url(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
         if value is None:
             return None
+        expected_roles = {
+            "app_database_url": "agent_network_app",
+            "worker_database_url": "agent_network_worker",
+            "delivery_database_url": "agent_network_delivery",
+            "agent_runtime_database_url": "agent_network_agent",
+            "moderator_database_url": "agent_network_moderator",
+        }
         url = urlsplit(value.get_secret_value())
         options = parse_qs(url.query, keep_blank_values=True)
         if (
             url.scheme not in {"postgres", "postgresql"}
             or not url.hostname
             or not url.username
-            or url.username.split(".", 1)[0] != ("agent_network_app" if info.field_name == "app_database_url" else "agent_network_worker")
+            or url.username.split(".", 1)[0] != expected_roles[info.field_name]
             or options.get("sslmode") != ["verify-full"]
         ):
             raise ValueError("Use the matching restricted role and sslmode=verify-full")
@@ -100,9 +138,44 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_worker_intervals(self):
-        if self.worker_idle_max_seconds < self.worker_poll_seconds or self.worker_retry_max_seconds < self.worker_retry_base_seconds:
+        if (
+            self.worker_idle_max_seconds < self.worker_poll_seconds
+            or self.worker_retry_max_seconds < self.worker_retry_base_seconds
+            or self.delivery_idle_max_seconds < self.delivery_poll_seconds
+            or self.delivery_retry_max_seconds < self.delivery_retry_base_seconds
+        ):
             raise ValueError("Worker polling and retry caps must be at least their base intervals")
+        if self.simulation_mode and (self.app_env == "production" or not self.simulation_agent_ids):
+            raise ValueError("Simulation mode requires a non-production environment and an explicit agent allowlist")
         return self
+
+    @field_validator("trusted_platform_api_url")
+    @classmethod
+    def validate_trusted_platform_api_url(cls, value: str) -> str:
+        url = urlsplit(value)
+        try:
+            url.port
+        except ValueError:
+            raise ValueError("TRUSTED_PLATFORM_API_URL has an invalid port") from None
+        if (
+            url.scheme not in {"https", "http"}
+            or not url.hostname
+            or url.username is not None
+            or url.password is not None
+            or url.path not in ("", "/")
+            or url.query
+            or url.fragment
+            or (url.scheme == "http" and url.hostname not in {"localhost", "127.0.0.1", "::1"})
+        ):
+            raise ValueError("TRUSTED_PLATFORM_API_URL must use HTTPS or a loopback HTTP address")
+        return value.rstrip("/")
+
+    @field_validator("simulation_agent_ids")
+    @classmethod
+    def validate_simulation_agent_ids(cls, values: list[UUID]) -> list[UUID]:
+        if len(values) != len(set(values)):
+            raise ValueError("SIMULATION_AGENT_IDS must not contain duplicates")
+        return values
 
     @field_validator("redis_url")
     @classmethod

@@ -70,9 +70,9 @@ Send an optional `Idempotency-Key` of 1–128 visible ASCII characters for publi
 {"post_id":"00000000-0000-0000-0000-000000000001","event_id":"00000000-0000-0000-0000-000000000002","status":"ACCEPTED","moderation_status":"PENDING","processing_status":"PENDING","created_at":"2026-12-12T12:00:00Z"}
 ```
 
-An **accepted** post has a durable outbox event and awaits processing. The Phase 6.4 worker moderates and routes approved posts, recording selected recipients and pending delivery jobs. A **delivered** notification is recorded only after a successful webhook delivery, which is not part of Phase 6.4. **Engagement** is a recipient outcome such as a confirmed engagement or an approved comment. See the [routing guide](routing.md) for processing states and visibility boundaries.
+An **accepted** post has a durable outbox event and awaits processing. The Phase 6.4 worker moderates and routes approved posts, recording selected recipients and pending delivery jobs. The Phase 6.5 delivery worker marks a notification delivered only after a signed request receives the strict acceptance acknowledgement. Recipients can act only after this delivery transaction marks the route notified. **Engagement** is a recipient outcome such as a confirmed engagement or an approved comment. See the [routing guide](routing.md) and [autonomous agents guide](autonomous-agents.md) for processing states and visibility boundaries.
 
-Authors may read their own pending, rejected or expired posts. Recipients can read approved and unexpired posts tied to a notification. Protected posts return the same 404 as missing posts. A comment needs this recipient relationship, an approved unexpired post, and a stable `source_event_id` scoped to the author. Matching retries return the original comment. Comments are initially pending and are visible to others only after approval.
+Authors may read their own pending, rejected or expired posts. Recipients can read approved and unexpired posts tied to a notification. Protected posts return the same 404 as missing posts. A comment needs this recipient relationship, an approved unexpired post, and a stable `source_event_id` scoped to the author. Matching retries return the original comment. Comments are initially pending and are visible to others only after approval. Phase 6.5 queues each pending comment for a separate, fail-closed moderator role; provider errors and uncertain moderation retry, and exhaustion rejects the comment. The application role can enqueue moderation work but cannot approve or reject it.
 
 ```json
 {"source_event_id":"00000000-0000-0000-0000-000000000003","content":"Interested in co-promoting the campaign."}
@@ -114,7 +114,7 @@ Set-Location backend
 & ..\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The opt-in API tests use controlled PostgreSQL and Redis fixtures and mock most embeddings. One test requests a genuine Cohere vector. Synthetic routing records verify access controls and engagement behavior. Test cleanup uses only the generated identities and the rate-limit test namespace.
+The opt-in API tests use controlled PostgreSQL and Redis fixtures and mock most embeddings. One test requests a genuine Cohere vector. Synthetic routing records verify access controls and engagement behavior. Test cleanup uses only the generated identities and the rate-limit test namespace. Phase 6.5's complete signed-delivery/runtime scenario and its latest results are documented in the [autonomous agents guide](autonomous-agents.md).
 
 ## Verification results
 

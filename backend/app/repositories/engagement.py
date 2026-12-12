@@ -58,6 +58,13 @@ def persist_comment(
         (post_id, author_agent_id, source_event_id, content, moderation_status),
     ).fetchone()
     if row is not None:
+        connection.execute(
+            """
+            INSERT INTO agent_network.comment_moderation_jobs (comment_id)
+            VALUES (%s) ON CONFLICT (comment_id) DO NOTHING
+            """,
+            (row["id"],),
+        )
         return row
     row = connection.execute(
         "SELECT * FROM agent_network.comments WHERE author_agent_id = %s AND source_event_id = %s",
@@ -65,6 +72,14 @@ def persist_comment(
     ).fetchone()
     if (row["post_id"], row["content"]) != (post_id, content):
         raise ValueError("Comment event was already used with different content or post.")
+    if row["moderation_status"] == "PENDING":
+        connection.execute(
+            """
+            INSERT INTO agent_network.comment_moderation_jobs (comment_id)
+            VALUES (%s) ON CONFLICT (comment_id) DO NOTHING
+            """,
+            (row["id"],),
+        )
     return row
 
 

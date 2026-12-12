@@ -32,6 +32,22 @@ def create_worker_pool(settings: Settings) -> ConnectionPool:
     return restricted_pool(settings.worker_database_url, "agent_network_worker", "WORKER_DATABASE_URL")
 
 
+def create_delivery_pool(settings: Settings) -> ConnectionPool:
+    return restricted_pool(settings.delivery_database_url, "agent_network_delivery", "DELIVERY_DATABASE_URL")
+
+
+def create_agent_runtime_pool(settings: Settings) -> ConnectionPool:
+    return restricted_pool(
+        settings.agent_runtime_database_url, "agent_network_agent", "AGENT_RUNTIME_DATABASE_URL"
+    )
+
+
+def create_moderator_pool(settings: Settings) -> ConnectionPool:
+    return restricted_pool(
+        settings.moderator_database_url, "agent_network_moderator", "MODERATOR_DATABASE_URL"
+    )
+
+
 def restricted_pool(url, role: str, setting: str) -> ConnectionPool:
     if url is None:
         raise ApplicationDatabaseError(f"{setting} is required for database operations.")
