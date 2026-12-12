@@ -85,20 +85,17 @@ class AgentRuntimeWorker:
                 if active["comment_id"] is not None:
                     return self._resume_comment(claim, active, envelope, api)
                 decision = self._decision(claim, active, envelope, profile)
-                if decision.action == "COMMENT":
-                    if len(decision.comment) > self.settings.comment_max_length:
-                        raise Failure("invalid_agent_decision", permanent=True)
+                if decision.action == "ENGAGED":
                     return self._comment(claim, active, envelope, decision, api)
-                kind = "ENGAGED" if decision.action == "ENGAGED" else "IGNORED"
                 feedback_event_id = _stable_id(
                     active["recipient_agent_id"], active["event_id"], "feedback",
                 )
                 api.submit_feedback(
                     routing_log_id=envelope.routing_log_id,
                     event_id=feedback_event_id,
-                    kind=kind,
+                    kind="IGNORED",
                 )
-                return self._finish(claim, "COMPLETED", kind.lower())
+                return self._finish(claim, "COMPLETED", "ignored")
         except StaleClaim:
             return {"execution_id": str(execution_id), "outcome": "stale_claim"}
         except Failure as error:
@@ -110,14 +107,14 @@ class AgentRuntimeWorker:
             decision = self.providers.generate_agent_decision(profile, envelope.model_dump(mode="json"))
             if len(decision.comment) > self.settings.comment_max_length:
                 raise Failure("invalid_agent_decision", permanent=True)
-            if decision.action == "COMMENT":
-                decision = AgentDecision(action="COMMENT", comment=decision.comment.strip())
             with self.pool.connection() as connection:
                 agent_executions.lock_claim(connection, claim["id"], claim["claim_token"])
                 decision_data = agent_executions.save_decision(
                     connection, claim["id"], claim["claim_token"], decision.model_dump(mode="json"),
                 )
         try:
+            if isinstance(decision_data, dict) and decision_data.get("action") == "COMMENT":
+                decision_data = {**decision_data, "action": "ENGAGED"}
             return AgentDecision.model_validate(decision_data)
         except (ValidationError, TypeError, ValueError):
             raise Failure("invalid_agent_decision", permanent=True) from None

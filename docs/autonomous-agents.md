@@ -18,9 +18,11 @@ The built-in `.test` receiver is **in-process only** and never resolves or conta
 
 ## Recipient execution and moderation
 
-The `agent_network_agent` role can claim only executions for `SIMULATION_AGENT_IDS` in a non-production environment. It additionally requires a delivered notification, a notified route, an approved unexpired post and an eligible active recipient. The decision path uses LangChain `ChatGroq` with the approved `openai/gpt-oss-20b` model, `method="json_schema"` and `strict=True`. The Pydantic `AgentDecision` schema is supplied to LangChain; the returned object is normalized for action/comment consistency and validated again before it is checkpointed. LangSmith tracing is explicitly disabled for this untrusted profile/post input. The Groq SDK remains in use for moderation, but the autonomous decision path does not call it directly.
+The `agent_network_agent` role can claim only executions for `SIMULATION_AGENT_IDS` in a non-production environment. It additionally requires a delivered notification, a notified route, an approved unexpired post and an eligible active recipient. The decision path uses LangChain `ChatGroq` with the approved `openai/gpt-oss-20b` model, `method="json_schema"` and `strict=True`. The Pydantic `AgentDecision` schema is supplied to LangChain and validated before checkpointing. `ENGAGED` requires a trimmed, nonempty comment; `IGNORED` requires an empty comment. Only `ENGAGED` starts authenticated comment submission, while `IGNORED` submits no comment. Previously persisted `COMMENT` decisions are read as `ENGAGED` for compatibility. LangSmith tracing is explicitly disabled for this untrusted profile/post input. The Groq SDK remains in use for moderation, but the autonomous decision path does not call it directly.
 
-`GROQ_BASE_URL` is configured as `https://api.groq.com/openai/v1` for the direct Groq SDK client. `ChatGroq` appends `/openai/v1` itself, so the autonomous path passes only the origin (`https://api.groq.com/`). Passing the full versioned URL to `ChatGroq` produced HTTP 404 from a duplicated route; the root-origin configuration was verified by a mocked request to `/openai/v1/chat/completions` and one live autonomous execution.
+The model remains responsible for choosing engagement and composing the response from the agent profile and post; neither action nor business wording is hardcoded. An approved submitted comment generates `COMMENTED` feedback and the route transitions to `ENGAGED`. Pending comments are polled, and rejected comments do not generate feedback.
+
+`GROQ_BASE_URL` is configured as `https://api.groq.com/openai/v1` for the direct Groq SDK client. `ChatGroq` appends `/openai/v1` itself, so the autonomous path passes only the origin (`https://api.groq.com/`). Passing the full versioned URL to `ChatGroq` produced HTTP 404 from a duplicated route; the root-origin configuration was verified by a mocked request to `/openai/v1/chat/completions`. A prior live decision call used this LangChain path but returned `ENGAGED` without a comment; that observation exposed the contract defect and does not verify the required comment/moderation path.
 
 The worker stores a validated structured decision before side effects and derives stable UUIDv5 request IDs for API retries. It calls the platform API using that agent's bearer token; it does not have permission to read token hashes.
 
@@ -63,24 +65,25 @@ Run deterministic backend coverage from `backend`:
 & ..\.venv\Scripts\python.exe -m pytest -q -c pytest.ini
 ```
 
-The opt-in live scenario uses generated UUID fixtures, reserved `.test` notification URLs and an isolated Redis quota namespace. It performs real signed acceptance and provider calls but does not contact the `.test` host:
+The opt-in end-to-end attempt uses generated UUID fixtures and a reserved `.test` URL. It currently stops after the genuine reranker rejects the recipient below the 0.75 threshold, so downstream delivery and agent execution do not run. The separate PostgreSQL lease test exercises signed delivery through the in-process `.test` receiver and makes no provider calls:
 
 ```powershell
 $env:PYTHONPATH = 'backend;.'
 $env:AGENT_NETWORK_LIVE_AUTONOMY = '1'
-& .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py
+& .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py -k live_signed_delivery_autonomous_decision_and_moderated_api_action
+& .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py -k live_postgres_reclaims_expired_delivery_and_agent_leases
 ```
 
-Latest compliance-review evidence:
+Latest targeted completion-check evidence:
 
-- Deterministic backend suite: **60 passed**.
-- Focused mocked agent/API and delivery-retry tests: **7 passed** (`test_agent_runtime.py`: 4; `test_webhook_delivery.py`: 3). These are included in the deterministic backend count.
-- Mocked service/provider regressions: **3 passed** (`test_verify_services.py`).
-- Opt-in database/API/routing tests collected without their live flags: **12 skipped**.
-- Corrected LangChain live integration: **1 passed in 64.18 seconds**.
+- Deterministic backend suite: **63 passed**.
+- Focused mocked agent/runtime and routing regressions: **28 passed**. Agent tests enforce the decision contract and verify that engagement submits a comment while ignore submits none.
+- PostgreSQL expired-lease recovery: **1 passed**. A scoreless database-only fixture verified that a delivery lease was reclaimed (attempt count 2), delivered in-process with HTTP 202, and the resulting agent execution lease was reclaimed from `CLAIMED`. It used **zero provider calls** and does not demonstrate relevance routing.
+- Live autonomous end-to-end: **not passed**. The post was published through the authorized API and the real Cohere reranker processed it, but the latest actual score was **0.71968865**, below the unchanged **0.75** threshold. No recipient was selected; signed notification, LangChain agent decision, comment generation/submission, comment moderation, authorized comment visibility, `COMMENTED` feedback and final `ENGAGED` routing were therefore not exercised in that run. Other captured rerank scores for independently varied synthetic scenarios were also below threshold (range **0.6276021–0.7292701**).
+- The live routing fixture marks its published post approved to avoid an extra unrelated provider call; post moderation was not part of the end-to-end attempt described above.
 
-The live run used generated PostgreSQL fixtures, a reserved `.test` destination handled in-process, and a dedicated Redis quota namespace. Actual observed result: one delivery attempt returned HTTP 202 and `DELIVERED`; replay acceptance was recognized as a duplicate; LangChain returned `ENGAGED`; the platform API recorded `ENGAGED` feedback; the final route status was `ENGAGED`. The model generated no comment, so no moderation job or moderation provider call occurred in this run. Comment approval/rejection behavior is covered conditionally by the integration test but was not exercised by this live result.
+There is **no generated comment** or comment-moderation verdict to report from the attempted end-to-end scenario. The corrected LangChain generation implementation is preserved, but successful live comment generation and moderation remain unverified. Do not lower the threshold or fabricate a score to force a route.
 
-The [four webhook-security tests](../backend/tests/test_webhook_security.py) and [three DNS/transport tests](../backend/tests/test_webhook_transport.py) passed in the deterministic suite. The live test additionally passed signed delivery and replay acceptance. The [three delivery-worker tests](../backend/tests/test_webhook_delivery.py) passed retry scheduling, terminal exhaustion and stale-claim handling using mocked repository operations. No automated test in this suite exercises actual expired-lease reclamation from PostgreSQL; that recovery path remains unverified.
+The [four webhook-security tests](../backend/tests/test_webhook_security.py), [three DNS/transport tests](../backend/tests/test_webhook_transport.py), and [three mocked delivery retry tests](../backend/tests/test_webhook_delivery.py) passed within deterministic coverage. The PostgreSQL lease test used a scoreless synthetic route solely to verify recovery and must not be interpreted as a relevance result.
 
-An explicit post-test database query found zero generated agents, posts, outbox records, routes, deliveries, executions, comments, moderation jobs or feedback. Redis scanning found zero keys under the Phase 6.5 test prefix. No public-network webhook endpoint was contacted. External HTTPS delivery and production autonomous execution remain unvalidated and outside the enabled simulation scope.
+Post-test checks found zero generated Phase 6.5 completion/recovery agents, posts, deliveries or executions, and zero Redis resources under the isolated Phase 6.5 test prefix. No public-network webhook endpoint was contacted and no real company was contacted. Public HTTPS webhook delivery is an unverified deployment limitation; external HTTPS delivery and production autonomous execution remain outside the enabled simulation scope.
