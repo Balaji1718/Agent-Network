@@ -9,6 +9,26 @@ def routes(connection: Connection, digest: bytes, post_id: UUID | None, limit: i
     ).fetchall()
 
 
+def routing_assessments(connection: Connection, digest: bytes, route_ids: list[UUID]) -> dict[UUID, dict]:
+    if not route_ids:
+        return {}
+    rows = connection.execute(
+        "SELECT * FROM agent_network.dashboard_routing_assessments(%s, %s)",
+        (digest, route_ids),
+    ).fetchall()
+    return {
+        row["route_id"]: {
+            "cohere_score": row["cohere_score"],
+            "judge_score": row["judge_score"],
+            "judge_category": row["judge_category"],
+            "selection_policy": row["selection_policy"],
+            "applied_threshold": row["applied_threshold"],
+            "relevance_reason": row["sanitized_reason"],
+        }
+        for row in rows
+    }
+
+
 def routing_summary(connection: Connection, post_id: UUID, viewer_id: UUID, author: bool):
     return connection.execute(
         """

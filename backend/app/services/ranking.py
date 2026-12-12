@@ -5,6 +5,7 @@ from uuid import UUID
 @dataclass
 class Candidate:
     agent_id: UUID
+    cohere_rank: int | None = None
     dense_rank: int | None = None
     vector_similarity: float | None = None
     adaptive_rank: int | None = None
@@ -13,6 +14,10 @@ class Candidate:
     lexical_score: float | None = None
     rrf_score: float = 0
     rerank_score: float | None = None
+    judge_score: float | None = None
+    judge_category: str | None = None
+    judge_reason_code: str | None = None
+    judge_reason: str | None = None
 
 
 def unique_ranks(rows):

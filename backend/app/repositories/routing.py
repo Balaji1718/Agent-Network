@@ -12,7 +12,9 @@ def source_post(connection: Connection, event_id: UUID, *, lock: bool = False):
         SELECT post.id, post.author_agent_id, post.title, post.content, post.topic,
                post.post_embedding, post.embedding_model, post.processing_status, post.moderation_status,
                post.expires_at <= clock_timestamp() AS expired,
-               publisher.is_active AND publisher.verification_status <> 'REJECTED' AS publisher_eligible
+               publisher.is_active AND publisher.verification_status <> 'REJECTED' AS publisher_eligible,
+               publisher.industry_category AS publisher_industry_category,
+               publisher.interest_manifesto AS publisher_interest_manifesto
         FROM agent_network.outbox AS event
         JOIN agent_network.posts AS post ON post.id = event.aggregate_id
         JOIN agent_network.agents AS publisher ON publisher.id = post.author_agent_id
@@ -45,6 +47,58 @@ def store_embedding(connection: Connection, post_id: UUID, vector: list[float], 
         UPDATE agent_network.posts SET post_embedding = %s, embedding_model = %s
         WHERE id = %s AND moderation_status = 'APPROVED' AND post_embedding IS NULL
         """, (Vector(vector), model, post_id),
+    )
+
+
+def record_assessments(
+    connection: Connection,
+    post_id: UUID,
+    event_id: UUID,
+    candidates,
+    *,
+    policy: str,
+    threshold: float,
+    selected: list[UUID],
+) -> None:
+    if not candidates:
+        return
+    payload = json.dumps([
+        {
+            "target_agent_id": str(candidate.agent_id),
+            "candidate_rank": candidate.cohere_rank,
+            "cohere_score": candidate.rerank_score,
+            "judge_score": candidate.judge_score,
+            "judge_category": candidate.judge_category,
+            "reason_code": candidate.judge_reason_code,
+            "sanitized_reason": candidate.judge_reason,
+            "selection_policy": policy,
+            "applied_threshold": threshold,
+            "final_selected": candidate.agent_id in selected,
+        }
+        for candidate in candidates
+    ], allow_nan=False)
+    connection.execute(
+        """
+        INSERT INTO agent_network.routing_assessments (
+            post_id, target_agent_id, event_id, candidate_rank, cohere_score, judge_score,
+            judge_category, reason_code, sanitized_reason, selection_policy, applied_threshold, final_selected
+        )
+        SELECT %(post)s, target_agent_id, %(event)s, candidate_rank, cohere_score, judge_score,
+            judge_category, reason_code, sanitized_reason, selection_policy, applied_threshold, final_selected
+        FROM jsonb_to_recordset(%(payload)s::jsonb) AS candidate(
+            target_agent_id uuid, candidate_rank integer, cohere_score double precision, judge_score double precision,
+            judge_category text, reason_code text, sanitized_reason text, selection_policy text,
+            applied_threshold double precision, final_selected boolean
+        )
+        ON CONFLICT (post_id, target_agent_id) DO UPDATE SET
+            event_id = EXCLUDED.event_id, candidate_rank = EXCLUDED.candidate_rank,
+            cohere_score = EXCLUDED.cohere_score, judge_score = EXCLUDED.judge_score,
+            judge_category = EXCLUDED.judge_category, reason_code = EXCLUDED.reason_code,
+            sanitized_reason = EXCLUDED.sanitized_reason, selection_policy = EXCLUDED.selection_policy,
+            applied_threshold = EXCLUDED.applied_threshold, final_selected = EXCLUDED.final_selected,
+            assessed_at = statement_timestamp()
+        """,
+        {"post": post_id, "event": event_id, "payload": payload},
     )
 
 

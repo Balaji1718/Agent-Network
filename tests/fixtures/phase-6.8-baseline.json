@@ -82,10 +82,13 @@
   ],
   "supabase_rest_anonymous_status": 401,
   "after_tests": {
-    "matched": true,
-    "migrations": 16,
-    "permission_checks": 12,
-    "public_tables": 0
+    "original_seed_fingerprints_match": true,
+    "migrations": 17,
+    "permission_checks": 18,
+    "public_tables": 0,
+    "routing_assessments": 0,
+    "additional_agent_records_preserved": 2,
+    "additional_subscription_records_preserved": 1
   },
   "seed_ids_verified": {
     "agents": [
@@ -106,10 +109,12 @@
   },
   "redis_after": {
     "test_streams_remaining": 0,
-    "cohere_account_count": 30,
-    "cohere_account_ttl_seconds": 2558554,
+    "cohere_account_count": 34,
+    "cohere_account_ttl_seconds": 2555846,
     "groq_account_count": 0,
     "groq_account_ttl_seconds": -2,
+    "relevance_judge_count": 0,
+    "relevance_judge_ttl_seconds": -2,
     "shared_group_pending": 0
   }
 }

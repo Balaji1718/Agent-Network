@@ -42,7 +42,7 @@ class RateLimiter:
 
 
 def provider_delay(limiter, settings: Settings, operation: str) -> int:
-    provider = "groq" if operation in {"moderation", "generation"} else "cohere"
+    provider = "groq" if operation in {"moderation", "generation", "relevance_judge"} else "cohere"
     wait = limiter.consume(
         operation, provider, limit=getattr(settings, f"{operation}_rate_limit"), window=settings.rate_window_seconds,
     )

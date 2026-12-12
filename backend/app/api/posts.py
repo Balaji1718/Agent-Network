@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import Annotated
 from uuid import UUID, uuid5
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Request
 from psycopg.errors import UniqueViolation
+from psycopg_pool import PoolTimeout
 
 from ..repositories import posts
 from ..schemas.api import Page, PostCreate, PostResult, PublicationResult
@@ -24,30 +26,72 @@ def publication_replay(row, body: PostCreate) -> PublicationResult:
 
 
 @router.post("", status_code=202)
-def publish_post(body: PostCreate, agent: Agent, pool: Pool, idempotency_key: IdempotencyKey = None) -> PublicationResult:
+def publish_post(
+    body: PostCreate,
+    agent: Agent,
+    pool: Pool,
+    request: Request,
+    idempotency_key: IdempotencyKey = None,
+) -> PublicationResult:
     check_author(agent, body.author_agent_id)
     post_id = uuid5(PUBLICATION_NAMESPACE, f"{agent.id}:{idempotency_key}") if idempotency_key is not None else None
-    with pool.connection() as connection:
-        if post_id is not None:
-            existing = posts.get_publication(connection, post_id, agent.id)
-            if existing is not None:
-                return publication_replay(existing, body)
-        if body.expires_at is not None and body.expires_at <= datetime.now(timezone.utc):
-            raise APIError(422, "invalid_expiration", "A new post must expire in the future.")
-        try:
-            post, event = posts.create_post_with_event(
-                connection, post_id=post_id, author_agent_id=agent.id, title=body.title,
-                content=body.content, topic=body.topic, expires_at=body.expires_at,
-            )
-        except UniqueViolation as error:
-            if post_id is None or error.diag.constraint_name != "posts_pkey":
-                raise
-            # The repository rolled back its savepoint. Read the winning committed transaction.
-            existing = posts.get_publication(connection, post_id, agent.id)
-            if existing is None:
-                raise conflict("The publication identifier is already in use.") from None
-            return publication_replay(existing, body)
-    return PublicationResult(post_id=post["id"], event_id=event["id"], created_at=post["created_at"])
+    waiting_started = perf_counter()
+    try:
+        connection = pool.getconn(timeout=8)
+    except PoolTimeout:
+        telemetry = getattr(request.state, "db_telemetry", None)
+        if telemetry is not None:
+            telemetry["publication_pool_wait_seconds"] = perf_counter() - waiting_started
+            telemetry["pool_timeout_stage"] = "publication_acquire"
+        raise
+    acquired = perf_counter()
+    telemetry = getattr(request.state, "db_telemetry", None)
+    if telemetry is not None:
+        telemetry["publication_pool_wait_seconds"] = acquired - waiting_started
+    transaction_finished = acquired
+    try:
+        sql_started = perf_counter()
+        with connection.transaction():
+            if post_id is not None:
+                existing = posts.get_publication(connection, post_id, agent.id)
+                if existing is not None:
+                    result = publication_replay(existing, body)
+                    post = event = None
+                else:
+                    result = None
+            else:
+                result = None
+            if result is None:
+                if body.expires_at is not None and body.expires_at <= datetime.now(timezone.utc):
+                    raise APIError(422, "invalid_expiration", "A new post must expire in the future.")
+                try:
+                    post, event = posts.create_post_with_event(
+                        connection, post_id=post_id, author_agent_id=agent.id, title=body.title,
+                        content=body.content, topic=body.topic, expires_at=body.expires_at,
+                    )
+                except UniqueViolation as error:
+                    if post_id is None or error.diag.constraint_name != "posts_pkey":
+                        raise
+                    # The repository rolled back its savepoint. Read the winning committed transaction.
+                    existing = posts.get_publication(connection, post_id, agent.id)
+                    if existing is None:
+                        raise conflict("The publication identifier is already in use.") from None
+                    result = publication_replay(existing, body)
+                else:
+                    result = PublicationResult(
+                        post_id=post["id"], event_id=event["id"], created_at=post["created_at"],
+                    )
+            sql_finished = perf_counter()
+        transaction_finished = perf_counter()
+        if telemetry is not None:
+            telemetry["publication_sql_seconds"] = sql_finished - sql_started
+            telemetry["publication_commit_seconds"] = transaction_finished - sql_finished
+    finally:
+        pool.putconn(connection)
+        released = perf_counter()
+        if telemetry is not None:
+            telemetry["publication_connection_release_seconds"] = max(0, released - transaction_finished)
+    return result
 
 
 @router.get("")

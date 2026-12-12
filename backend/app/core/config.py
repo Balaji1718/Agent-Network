@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     rerank_rate_limit: int = Field(default=4, ge=1, le=10000)
     moderation_rate_limit: int = Field(default=3, ge=1, le=10000)
     generation_rate_limit: int = Field(default=2, ge=1, le=10000)
+    relevance_judge_rate_limit: int = Field(default=2, ge=1, le=10000)
     groq_account_rate_limit: int = Field(default=10, ge=1, le=100000)
     groq_account_window_seconds: int = Field(default=60, ge=1, le=2678400)
     cohere_account_rate_limit: int = Field(default=900, ge=1, le=100000)
@@ -81,6 +82,9 @@ class Settings(BaseSettings):
     rrf_k: int = Field(default=60, ge=1, le=1000)
     adaptive_routing_enabled: bool = False
     adaptive_candidate_limit: int = Field(default=50, ge=1, le=200)
+    relevance_judge_mode: Literal["cohere", "shadow", "judge"] = "cohere"
+    relevance_judge_candidate_limit: int = Field(default=10, ge=1, le=10)
+    relevance_judge_threshold: float = Field(default=0.75, ge=0, le=1)
     learning_batch_size: int = Field(default=20, ge=1, le=200)
     learning_poll_seconds: float = Field(default=5, ge=0.5, le=60)
     learning_idle_max_seconds: float = Field(default=60, ge=5, le=300)
@@ -161,6 +165,10 @@ class Settings(BaseSettings):
 
         if self.simulation_mode and (self.app_env == "production" or not self.simulation_agent_ids):
             raise ValueError("Simulation mode requires a non-production environment and an explicit agent allowlist")
+        if self.relevance_judge_mode != "cohere" and (
+            self.app_env != "test" or not self.simulation_mode or not self.simulation_agent_ids
+        ):
+            raise ValueError("Experimental relevance modes require test mode with an explicit simulation allowlist.")
         return self
 
     @field_validator("trusted_platform_api_url")

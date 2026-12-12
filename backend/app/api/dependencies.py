@@ -2,6 +2,7 @@ import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
+from time import perf_counter
 from typing import Annotated
 from uuid import UUID
 
@@ -9,7 +10,7 @@ import cohere
 import httpx
 from fastapi import Depends, Query, Request, Security
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
-from psycopg_pool import ConnectionPool
+from psycopg_pool import ConnectionPool, PoolTimeout
 from redis.exceptions import RedisError
 
 from ..core.config import Settings
@@ -46,15 +47,37 @@ def authenticate_agent(
     ):
         raise unauthorized()
     digest = token_digest(credential.credentials)
-    with get_pool(request).connection() as connection:
-        agent = authenticate(connection, digest)
+    pool = get_pool(request)
+    waiting_started = perf_counter()
+    telemetry = getattr(request.state, "db_telemetry", None)
+    try:
+        with pool.connection() as connection:
+            acquired = perf_counter()
+            if telemetry is not None:
+                telemetry["authentication_pool_wait_seconds"] = acquired - waiting_started
+            query_started = perf_counter()
+            agent = authenticate(connection, digest)
+            query_finished = perf_counter()
+            if telemetry is not None:
+                telemetry["authentication_sql_seconds"] = query_finished - query_started
+    except PoolTimeout:
+        if telemetry is not None:
+            telemetry["authentication_pool_wait_seconds"] = perf_counter() - waiting_started
+            telemetry["pool_timeout_stage"] = "authentication_acquire"
+        raise
+    released = perf_counter()
+    if telemetry is not None:
+        telemetry["authentication_connection_release_seconds"] = max(0, released - query_finished)
     if agent is None:
         raise unauthorized()
     route = request.scope.get("route")
     bucket = "read" if request.method == "GET" else (
         "publication" if getattr(route, "name", None) == "publish_post" else "write"
     )
+    rate_started = perf_counter()
     enforce_rate_limit(request, bucket, str(agent["id"]))
+    if telemetry is not None:
+        telemetry["redis_rate_limit_seconds"] = perf_counter() - rate_started
     return AgentIdentity(agent["id"], digest)
 
 

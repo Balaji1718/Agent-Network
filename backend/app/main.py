@@ -1,4 +1,7 @@
 from contextlib import ExitStack, asynccontextmanager
+import json
+import logging
+from time import perf_counter
 from threading import Lock
 
 import anyio
@@ -32,6 +35,18 @@ API_ERRORS = {
     429: {"model": ErrorResponse, "description": "Rate limit exceeded"},
     503: {"model": ErrorResponse, "description": "Required dependency unavailable"},
 }
+logger = logging.getLogger("agent_network.request_timing")
+
+
+def safe_pool_stats(pool) -> dict[str, int]:
+    if pool is None or not callable(getattr(pool, "get_stats", None)):
+        return {}
+    stats = pool.get_stats()
+    return {
+        key: value for key, value in stats.items()
+        if key in {"pool_min", "pool_max", "pool_size", "pool_available", "requests_waiting"}
+        and type(value) is int
+    }
 
 
 def check_dependencies(application: FastAPI) -> None:
@@ -69,6 +84,27 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.database_pool = None
     application.state.rate_limiter = None
     application.state.readiness_lock = Lock()
+
+    @application.middleware("http")
+    async def publication_timing(request: Request, call_next):
+        started = perf_counter()
+        request.state.db_telemetry = {}
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+        finally:
+            if request.method == "POST" and request.url.path == "/api/v1/posts":
+                record = {
+                    "path": "/api/v1/posts",
+                    "status_code": status_code,
+                    "total_seconds": perf_counter() - started,
+                    **request.state.db_telemetry,
+                    "pool": safe_pool_stats(application.state.database_pool),
+                }
+                logger.info("publication_timing %s", json.dumps(record, sort_keys=True))
+
     application.add_middleware(RequestBodyLimit)
     application.add_middleware(SanitizedErrors)
     application.add_middleware(

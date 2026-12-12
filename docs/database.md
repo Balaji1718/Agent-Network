@@ -87,6 +87,8 @@ Application policies are scoped to the application role. RLS is enabled for ever
 
 Migration `016_dashboard_reads.sql` adds four `SECURITY DEFINER` functions with a fixed `pg_catalog` search path. Execute access is granted to `agent_network_app` and revoked from `PUBLIC`. The functions bind to the authenticated agent's token digest, validate agent status and return fixed projections. The application login retains its existing table privileges and gets no direct reads of webhook delivery rows, execution payloads or learning vectors. Notification and overview queries use a 30-day window, routing and notifications clamp page bounds, and comment provenance checks at most 100 visible comment IDs. [Dashboard endpoint scopes](api.md#phase-67-dashboard-reads)
 
+Migration `017_routing_assessments.sql` adds candidate-level Cohere and optional judge evidence. Only `agent_network_worker` can select, insert or update this table; `agent_network_app` has no direct table access. The new `SECURITY DEFINER` dashboard function is executable by the app role only and checks the caller's token digest against the post publisher or a notified recipient before returning a fixed assessment projection. The experimental judge remains disabled by default.
+
 ## Search
 
 SQL eligibility requires an active publisher, an approved and unexpired post, and an active recipient other than the publisher. A recipient opts in by an active exact topic subscription for the post or an active exact industry subscription for the publisher. Missing subscriptions yield no match. Any active agent, industry or domain rule in either direction suppresses the match. Domain rules cover the exact canonical host and DNS subdomains.

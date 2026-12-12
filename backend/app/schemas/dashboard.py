@@ -33,6 +33,14 @@ class DashboardRoute(BaseModel):
     next_retry_at: datetime | None
     http_status: int | None
     execution_status: Literal['PENDING', 'CLAIMED', 'RETRY', 'WAITING_MODERATION', 'COMPLETED', 'FAILED'] | None
+    cohere_score: float | None = None
+    judge_score: float | None = None
+    judge_category: Literal[
+        'DIRECT_RELEVANCE', 'COMPLEMENTARY_OPPORTUNITY', 'WEAK_RELEVANCE', 'IRRELEVANT', 'UNCERTAIN',
+    ] | None = None
+    selection_policy: Literal['COHERE_THRESHOLD_V1', 'GROQ_SHADOW_V1', 'GROQ_JUDGE_V1'] | None = None
+    applied_threshold: float | None = None
+    relevance_reason: str | None = None
 
 
 class DashboardRouting(Page[DashboardRoute]):

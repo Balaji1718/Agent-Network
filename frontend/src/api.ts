@@ -26,6 +26,8 @@ export interface Route {
   notified_at: string | null; dense_rank: number | null; vector_similarity: number | null;
   lexical_rank: number | null; lexical_score: number | null; hybrid_rrf_score: number | null;
   adaptive_rank: number | null; adaptive_similarity: number | null; rerank_score: number | null;
+  cohere_score?: number | null; judge_score?: number | null; judge_category?: string | null;
+  selection_policy?: string | null; applied_threshold?: number | null; relevance_reason?: string | null;
   delivery_id: string | null; delivery_status: string | null; attempt_count: number | null;
   next_retry_at: string | null; http_status: number | null; execution_status: string | null;
 }

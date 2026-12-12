@@ -6,6 +6,7 @@ from pgvector import Vector
 
 from ..repositories import retrieval, routing, routing_events
 from ..services.ranking import fuse, ranked_matches
+from ..services.relevance_judge import judge_matches
 from ..services.routing_text import post_query, recipient_document
 from .events import Failure, measure, retry_delay
 
@@ -162,12 +163,46 @@ class RoutingWorker:
 
         matches = []
         candidates = [candidate for candidate in candidates if candidate.agent_id in profiles]
+        if settings.relevance_judge_mode != "cohere":
+            allowed_agents = set(settings.simulation_agent_ids)
+            if post["author_agent_id"] not in allowed_agents:
+                raise Failure("relevance_judge_publisher_not_allowlisted", permanent=True)
+            candidates = [candidate for candidate in candidates if candidate.agent_id in allowed_agents]
+            profiles = {agent_id: profile for agent_id, profile in profiles.items() if agent_id in allowed_agents}
+        assessed_candidates = candidates
+        selection_policy = "COHERE_THRESHOLD_V1"
+        applied_threshold = settings.rerank_threshold
         if candidates:
             documents = [recipient_document(profiles[candidate.agent_id]) for candidate in candidates]
             with measure(result.timings, "rerank"):
                 scores = self.providers.rerank(query, documents)
                 result.scores = {candidate.agent_id: scores[index] for index, candidate in enumerate(candidates)}
-                matches = ranked_matches(candidates, scores, settings.rerank_threshold)
+            for candidate, index in zip(candidates, range(len(candidates)), strict=True):
+                candidate.rerank_score = scores[index]
+            cohere_ordered = sorted(candidates, key=lambda row: (-row.rerank_score, row.agent_id))
+            for rank, candidate in enumerate(cohere_ordered, start=1):
+                candidate.cohere_rank = rank
+            matches = ranked_matches(candidates, scores, settings.rerank_threshold)
+            if settings.relevance_judge_mode in {"shadow", "judge"}:
+                assessed_candidates = cohere_ordered[:settings.relevance_judge_candidate_limit]
+                publisher = {
+                    "industry_category": post["publisher_industry_category"],
+                    "interest_manifesto": post["publisher_interest_manifesto"],
+                }
+                with measure(result.timings, "relevance_judge"):
+                    judgments = self.providers.assess_business_relevance(
+                        post, publisher, [profiles[candidate.agent_id] for candidate in assessed_candidates],
+                    )
+                if settings.relevance_judge_mode == "shadow":
+                    selection_policy = "GROQ_SHADOW_V1"
+                else:
+                    selection_policy = "GROQ_JUDGE_V1"
+                    applied_threshold = settings.relevance_judge_threshold
+                    matches = judge_matches(
+                        assessed_candidates, judgments,
+                        threshold=settings.relevance_judge_threshold,
+                        limit=settings.max_routing_recipients,
+                    )
         with measure(result.timings, "persistence"):
             with self.pool.connection() as connection:
                 routing_events.lock_claim(connection, event_id, token)
@@ -181,6 +216,10 @@ class RoutingWorker:
                     return reason
                 result.selected = routing.queue_recipients(
                     connection, post_id, event_id, matches, settings.max_routing_recipients,
+                )
+                routing.record_assessments(
+                    connection, post_id, event_id, assessed_candidates,
+                    policy=selection_policy, threshold=applied_threshold, selected=result.selected,
                 )
                 if not routing.set_processing(connection, post_id, "PROCESSED"):
                     raise Failure("post_changed_before_completion", permanent=True)

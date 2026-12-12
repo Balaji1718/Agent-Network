@@ -18,6 +18,8 @@ function Pipeline({ post, routing }: { post: Post; routing: Routing }) {
     ['Lexical retrieval', routing.items.some(item => item.lexical_rank !== null) ? 'RECORDED' : 'NOT_RECORDED'],
     ['RRF fusion', routing.items.some(item => item.hybrid_rrf_score !== null) ? 'RECORDED' : 'NOT_RECORDED'],
     ['Semantic reranking', routing.items.some(item => item.rerank_score !== null) ? 'RECORDED' : 'NOT_RECORDED'],
+    ['Structured relevance judge', routing.items.some(item => item.judge_score !== null && item.judge_score !== undefined)
+      ? 'RECORDED' : 'DISABLED_OR_NOT_RECORDED'],
     ['Recipient selection', routing.selected ? 'RECORDED' : post.processing_status === 'PROCESSED' && routing.scope === 'author' ? 'NO_QUALIFYING_RECIPIENTS' : pendingPost(post) ? 'PENDING' : 'NOT_RECORDED'],
     ['Webhook delivery', routing.items.some(awaitingDelivery) ? 'PENDING' : routing.notified ? 'DELIVERY_RECORDED' : routing.items.some(item => item.delivery_status === 'FAILED') ? 'FAILED' : 'NOT_RECORDED'],
   ];
@@ -29,10 +31,12 @@ function Pipeline({ post, routing }: { post: Post; routing: Routing }) {
 function Decisions({ model }: { model: Routing }) {
   return <section className="card"><div className="card-head"><div><h2>Routing decisions</h2><p>{model.scope === 'author' ? 'Selected recipients for this post.' : 'Only your own recipient decision is visible.'} Rejected candidates and exclusion reasons are not recorded.</p></div></div>
     {model.items.length ? <div className="scroll-table" tabIndex={0} role="region" aria-label="Routing decisions table"><table className="wide-table">
-      <thead><tr><th>Recipient</th><th>Dense rank / cosine</th><th>Lexical rank / score</th><th>RRF</th><th>Adaptive rank / cosine</th><th>Cohere score</th><th>Decision</th><th>Delivery</th></tr></thead>
+      <thead><tr><th>Recipient</th><th>Dense rank / cosine</th><th>Lexical rank / score</th><th>RRF</th><th>Adaptive rank / cosine</th><th>Cohere score</th><th>Judge score / category</th><th>Selection policy</th><th>Decision</th><th>Delivery</th></tr></thead>
       <tbody>{model.items.map(item => <tr key={item.id}><td><strong>{item.recipient}</strong><br/><small>{item.industry}</small></td><td>{item.dense_rank ?? '—'} / {score(item.vector_similarity)}</td>
         <td>{item.lexical_rank ?? '—'} / {score(item.lexical_score)}</td><td>{item.hybrid_rrf_score == null ? '—' : item.hybrid_rrf_score.toFixed(5)}</td>
-        <td>{item.adaptive_rank ?? '—'} / {score(item.adaptive_similarity)}</td><td>{item.rerank_score == null ? '—' : <><strong>{score(item.rerank_score)}</strong><meter min={0} max={1} value={item.rerank_score} aria-label={`${item.recipient} Cohere score`} className="score-bar"/></>}</td>
+        <td>{item.adaptive_rank ?? '—'} / {score(item.adaptive_similarity)}</td><td>{(item.cohere_score ?? item.rerank_score) == null ? '—' : <><strong>{score(item.cohere_score ?? item.rerank_score ?? null)}</strong><meter min={0} max={1} value={item.cohere_score ?? item.rerank_score ?? 0} aria-label={`${item.recipient} Cohere rerank score`} className="score-bar"/></>}</td>
+        <td>{item.judge_score == null ? '—' : <><strong>{score(item.judge_score)}</strong> / {item.judge_category}<br/><small>{item.relevance_reason}</small></>}</td>
+        <td>{item.selection_policy ?? 'Historical / unavailable'}{item.applied_threshold == null ? '' : ` · threshold ${item.applied_threshold.toFixed(2)}`}</td>
         <td><Badge value={item.status === 'PENDING' ? 'SELECTED' : item.status}/></td><td><Badge value={item.delivery_status ?? 'NOT_RECORDED'}/></td></tr>)}</tbody>
     </table></div> : <Empty title="No persisted recipient decisions" text="Routing results will appear when the worker records selected recipients." icon="routing"/>}
     <div className="rule compact-copy muted">Cosine is vector similarity. RRF and Cohere scores are ranking signals. Historical adaptive contribution and excluded-candidate scores are unavailable.</div>

@@ -111,6 +111,88 @@ def test_rerank_rejects_unusable_mapping(output):
     assert fault.value.code == "invalid_rerank"
 
 
+@pytest.mark.parametrize(
+    "mode,expected_selected,expected_policy",
+    [("judge", [uid(1)], "GROQ_JUDGE_V1"), ("shadow", [], "GROQ_SHADOW_V1")],
+)
+def test_experimental_judge_is_bounded_and_cohere_policy_remains_separate(
+    monkeypatch, mode, expected_selected, expected_policy,
+):
+    from app.services.relevance_judge import CandidateRelevance
+
+    settings = Settings(
+        _env_file=None, app_env="test", simulation_mode=True, simulation_agent_ids=[uid(1), uid(4)],
+        relevance_judge_mode=mode, rerank_threshold=.75, relevance_judge_threshold=.75,
+    )
+    target, outsider, post_id, event_id = uid(1), uid(8), uid(2), uid(3)
+    post = {
+        "id": post_id, "author_agent_id": uid(4), "title": "Offer", "topic": "food",
+        "content": "5% off all deliveries", "moderation_status": "APPROVED",
+        "expired": False, "publisher_eligible": True, "publisher_industry_category": "food",
+        "publisher_interest_manifesto": "Restaurant delivery and campaigns.",
+        "post_embedding": [1.0] + [0.0] * 1535, "embedding_model": settings.embedding_model,
+    }
+    profile = {
+        "id": target, "company_name": "Merchant Payments", "industry_category": "payments",
+        "interest_manifesto": "Merchant payment offers.",
+    }
+    outsider_profile = {
+        "id": outsider, "company_name": "Unlisted Recipient", "industry_category": "retail",
+        "interest_manifesto": "Retail promotions.",
+    }
+    connection = SimpleNamespace(transaction=nullcontext)
+    pool = SimpleNamespace(connection=lambda: nullcontext(connection))
+    assessments = []
+    queued = []
+
+    class Providers:
+        def rerank(self, query, documents):
+            assert query == "Offer\nTopic: food\n5% off all deliveries"
+            assert len(documents) == 1
+            return {0: .08}
+
+        def assess_business_relevance(self, received_post, publisher, candidates):
+            assert received_post is post
+            assert publisher["industry_category"] == "food"
+            assert [row["id"] for row in candidates] == [target]
+            return {
+                target: CandidateRelevance(
+                    candidate_id=target, relevance_category="COMPLEMENTARY_OPPORTUNITY",
+                    relevance_score=.82, reason_code="complementary_capability",
+                    short_business_reason="The stated offer can support a payment promotion.",
+                    evidence_quotes=["5% off all deliveries"],
+                )
+            }
+
+    monkeypatch.setattr(retrieval, "eligibility_summary", lambda *args: {"count": 2, "bounded_ids": [target, outsider]})
+    monkeypatch.setattr(retrieval, "dense_candidates", lambda *args, **kwargs: [
+        {"id": target, "cosine_distance": .2, "cosine_similarity": .8},
+        {"id": outsider, "cosine_distance": .3, "cosine_similarity": .7},
+    ])
+    monkeypatch.setattr(retrieval, "lexical_routing_candidates", lambda *args: [])
+    monkeypatch.setattr(retrieval, "interest_profiles", lambda *args: [profile, outsider_profile])
+    monkeypatch.setattr(routing, "source_post", lambda *args, **kwargs: post)
+    monkeypatch.setattr(routing, "queue_recipients", lambda _c, _p, _e, rows, _limit: (
+        queued.extend(rows) or [row.agent_id for row in rows]
+    ))
+    monkeypatch.setattr(routing, "record_assessments", lambda *args, **kwargs: assessments.append(kwargs))
+    monkeypatch.setattr(routing, "set_processing", lambda *args: True)
+    monkeypatch.setattr(routing_events, "lock_claim", lambda *args: None)
+    monkeypatch.setattr(routing_events, "finish", lambda *args, **kwargs: None)
+    worker = RoutingWorker(pool, Providers(), settings)
+    monkeypatch.setattr(worker, "start", lambda *args: (post, None))
+
+    result = worker.process({"event_id": event_id, "claim_token": uid(5), "attempt_count": 1})
+    assert result.outcome == "processed"
+    assert result.scores == {target: .08}
+    assert result.selected == expected_selected
+    assert [row.agent_id for row in queued] == expected_selected
+    assert assessments[0]["policy"] == expected_policy
+    assert assessments[0]["threshold"] == .75
+    if mode == "judge":
+        assert queued[0].rerank_score == .08 and queued[0].judge_score == .82
+
+
 @pytest.mark.parametrize("values", [[0.0, 0.0], [1.0], [float("inf"), 0.0], [True, 0.0]])
 def test_vector_rejects_bad_dimensions_and_values(values):
     with pytest.raises(Failure):

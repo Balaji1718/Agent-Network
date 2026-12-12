@@ -1,4 +1,5 @@
 from contextlib import contextmanager
+from datetime import datetime, timezone
 from threading import Lock
 from time import sleep
 from types import SimpleNamespace
@@ -8,9 +9,13 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from psycopg_pool import PoolTimeout
+from starlette.requests import Request
 
+from app.api import posts
+from app.api.dependencies import AgentIdentity, authenticate_agent
 from app.core.config import Settings
-from app.main import create_app
+from app.core.credentials import new_agent_token
+from app.main import create_app, safe_pool_stats
 from app.schemas.api import AgentRegistration, BlockCreate, PostCreate
 
 
@@ -94,3 +99,148 @@ def test_readiness_allows_a_slow_first_application_pool_connection():
         application.state.database_pool = ColdPool()
         application.state.rate_limiter = SimpleNamespace(ready=lambda: True)
         assert client.get("/ready").json() == {"status": "ready"}
+
+
+def test_publication_timing_releases_pool_connection_after_success(monkeypatch):
+    class Connection:
+        @contextmanager
+        def transaction(self):
+            yield
+
+    class Pool:
+        def __init__(self):
+            self.connection = Connection()
+            self.returned = []
+
+        def getconn(self, *, timeout):
+            assert timeout == 8
+            return self.connection
+
+        def putconn(self, connection):
+            self.returned.append(connection)
+
+    pool = Pool()
+    post_id, event_id = uuid4(), uuid4()
+    now = datetime.now(timezone.utc)
+    monkeypatch.setattr(posts.posts, "create_post_with_event", lambda *args, **kwargs: (
+        {"id": post_id, "created_at": now}, {"id": event_id},
+    ))
+    request = Request({
+        "type": "http", "method": "POST", "path": "/api/v1/posts",
+        "headers": [], "query_string": b"", "server": ("test", 80),
+        "client": ("test", 1), "scheme": "http", "http_version": "1.1",
+    })
+    request.state.db_telemetry = {}
+
+    result = posts.publish_post(
+        PostCreate(title="Offer", content="Business update", topic="retail"),
+        AgentIdentity(uuid4(), b"digest"), pool, request,
+    )
+
+    assert result.post_id == post_id and result.event_id == event_id
+    assert pool.returned == [pool.connection]
+    assert set(request.state.db_telemetry) == {
+        "publication_pool_wait_seconds", "publication_sql_seconds",
+        "publication_commit_seconds", "publication_connection_release_seconds",
+    }
+
+
+def test_publication_timing_releases_pool_connection_after_failure(monkeypatch):
+    class Connection:
+        @contextmanager
+        def transaction(self):
+            yield
+
+    class Pool:
+        def __init__(self):
+            self.connection = Connection()
+            self.returned = []
+
+        def getconn(self, *, timeout):
+            return self.connection
+
+        def putconn(self, connection):
+            self.returned.append(connection)
+
+    pool = Pool()
+
+    def fail_publication(*args, **kwargs):
+        raise RuntimeError("database failure")
+
+    monkeypatch.setattr(posts.posts, "create_post_with_event", fail_publication)
+    request = Request({
+        "type": "http", "method": "POST", "path": "/api/v1/posts",
+        "headers": [], "query_string": b"", "server": ("test", 80),
+        "client": ("test", 1), "scheme": "http", "http_version": "1.1",
+    })
+    request.state.db_telemetry = {}
+
+    with pytest.raises(RuntimeError):
+        posts.publish_post(
+            PostCreate(title="Offer", content="Business update", topic="retail"),
+            AgentIdentity(uuid4(), b"digest"), pool, request,
+        )
+
+    assert pool.returned == [pool.connection]
+    assert "publication_connection_release_seconds" in request.state.db_telemetry
+
+
+def test_pool_timing_gauges_exclude_unrecognized_stats():
+    pool = SimpleNamespace(get_stats=lambda: {
+        "pool_min": 1, "pool_max": 4, "pool_size": 2, "pool_available": 1,
+        "requests_waiting": 1, "secret": "not logged",
+    })
+
+    assert safe_pool_stats(pool) == {
+        "pool_min": 1, "pool_max": 4, "pool_size": 2,
+        "pool_available": 1, "requests_waiting": 1,
+    }
+
+
+def test_authentication_pool_timeout_records_acquisition_stage():
+    class Pool:
+        @contextmanager
+        def connection(self):
+            raise PoolTimeout("pool exhausted")
+            yield
+
+    application = create_app(Settings(_env_file=None))
+    application.state.database_pool = Pool()
+    token = new_agent_token()
+    request = Request({
+        "type": "http", "method": "POST", "path": "/api/v1/posts",
+        "headers": [(b"authorization", f"Bearer {token}".encode())],
+        "query_string": b"", "server": ("test", 80),
+        "client": ("test", 1), "scheme": "http", "http_version": "1.1",
+        "app": application,
+    })
+    request.state.db_telemetry = {}
+
+    with pytest.raises(PoolTimeout):
+        authenticate_agent(request, SimpleNamespace(credentials=token))
+
+    assert request.state.db_telemetry["pool_timeout_stage"] == "authentication_acquire"
+    assert request.state.db_telemetry["authentication_pool_wait_seconds"] >= 0
+
+
+def test_publication_pool_timeout_records_acquisition_stage():
+    class Pool:
+        def getconn(self, *, timeout):
+            assert timeout == 8
+            raise PoolTimeout("pool exhausted")
+
+    request = Request({
+        "type": "http", "method": "POST", "path": "/api/v1/posts",
+        "headers": [], "query_string": b"", "server": ("test", 80),
+        "client": ("test", 1), "scheme": "http", "http_version": "1.1",
+    })
+    request.state.db_telemetry = {}
+
+    with pytest.raises(PoolTimeout):
+        posts.publish_post(
+            PostCreate(title="Offer", content="Business update", topic="retail"),
+            AgentIdentity(uuid4(), b"digest"), Pool(), request,
+        )
+
+    assert request.state.db_telemetry["pool_timeout_stage"] == "publication_acquire"
+    assert request.state.db_telemetry["publication_pool_wait_seconds"] >= 0

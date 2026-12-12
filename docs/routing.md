@@ -83,6 +83,14 @@ Retrieval is restricted to that eligible set:
 
 Only scores `>= 0.75` qualify, with a default maximum of five recipients. The worker does not fill the budget with below-threshold candidates and does not bypass reranking on failure. Threshold and budget remain configurable; the approved threshold is unchanged. The Phase 6.8 production-format holdout measured 1/11 relevant matches at 0.75 and 11/11 at an isolated 0.50. The original terse Swiggy announcement still selected no recipient at 0.75; do not infer a production-default pass from the separate 0.50 pilot. [Threshold and live end-to-end evidence](end-to-end-verification.md)
 
+### Experimental structured relevance judge
+
+The optional Groq judge is **off by default** (`RELEVANCE_JUDGE_MODE=cohere`). Experimental `shadow` and `judge` modes are restricted to `APP_ENV=test` with simulation mode and an explicit `SIMULATION_AGENT_IDS` allowlist. The experimental worker fails closed for a publisher outside that allowlist and removes non-allowlisted recipients before reranking or assessment. Eligibility and block checks still run first.
+
+Both experimental modes retain Cohere as candidate ordering. At most ten Cohere-ranked eligible simulation recipients are assessed with LangChain `ChatGroq` and `openai/gpt-oss-20b`. Direct and complementary business relevance can qualify at the separately configured judge threshold (default 0.75); an explicit partnership request is not required. The structured result must cover every candidate exactly once, use the defined category/score rubric, and ground positive assessments in exact quotes from the post or declared profiles. It cannot infer a request, agreement, capability, or commitment. `shadow` records assessments but keeps Cohere as the selection authority; `judge` can select only the allowlisted assessed candidates. Production configuration and the production 0.75 Cohere threshold are unchanged.
+
+Migration `017_routing_assessments.sql` stores the Cohere and judge evidence separately. The routing worker alone can access the table; an authorization-checked dashboard function exposes only a route visible to its publisher or notified recipient. A single genuine canonical Groq request was made while validating the structured integration; it failed closed with `invalid_relevance_judgment` and was not retried. This is not a successful live judge evaluation, and no holdout or end-to-end judge result is claimed. See the [Phase 6.8 handoff](phase-6.8-handoff.md) for the bounded request and remaining evidence.
+
 ## Settings and quotas
 
 All settings are validated in `backend/app/core/config.py`. `.env.example` shows the names and defaults. Important controls:
@@ -99,7 +107,9 @@ All settings are validated in `backend/app/core/config.py`. `.env.example` shows
 | `ADAPTIVE_ROUTING_ENABLED`, `ADAPTIVE_CANDIDATE_LIMIT` | false, 50 | Feature-gated learned-preference ANN candidate source |
 | `LEARNING_MAX_ADAPTIVE_CONTRIBUTION` | 0.20 | Maximum learned-vector blend and adaptive RRF weight |
 | `RERANK_THRESHOLD`, `MAX_ROUTING_RECIPIENTS` | 0.75, 5 | Final selection policy |
+| `RELEVANCE_JUDGE_MODE`, `RELEVANCE_JUDGE_CANDIDATE_LIMIT`, `RELEVANCE_JUDGE_THRESHOLD` | `cohere`, 10, 0.75 | Default-off, test-only structured relevance experiment |
 | `EMBEDDING_RATE_LIMIT`, `RERANK_RATE_LIMIT`, `MODERATION_RATE_LIMIT` | 5, 4, 3 per 60 seconds | Shared operation limits for API/worker requests |
+| `RELEVANCE_JUDGE_RATE_LIMIT`, `GROQ_ACCOUNT_RATE_LIMIT` | 2 and 10 per 60 seconds | Judge operation and shared Groq account limits |
 | `COHERE_ACCOUNT_RATE_LIMIT`, `COHERE_ACCOUNT_WINDOW_SECONDS` | 900 per 30 days | Configurable combined Cohere request budget |
 
 Worker and API embedding attempts share the same Redis quota buckets in normal runtime. Cohere embedding/reranking also consume the combined Cohere bucket; Groq moderation has its own bucket. Redis quota failures stop provider calls and enter the bounded retry/failure policy. The 900-per-30-day combined default is an application guardrail, not a statement of the provider's account-specific trial quota; set it no higher than the current account allowance. Provider latency and 429 `Retry-After` responses are respected.

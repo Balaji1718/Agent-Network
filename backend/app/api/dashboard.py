@@ -19,10 +19,13 @@ def routing_diagnostics(post_id: UUID, agent: Agent, pool: Pool, page: Paginatio
             raise missing_resource()
         author = post['author_agent_id'] == agent.id
         rows = dashboard.routes(connection, agent.digest, post_id, page.limit + 1, page.offset)
+        assessments = dashboard.routing_assessments(connection, agent.digest, [row['id'] for row in rows])
         summary = dashboard.routing_summary(connection, post_id, agent.id, author)
     if summary is None:
         raise missing_resource()
     settings = request.app.state.settings
+    for row in rows:
+        row.update(assessments.get(row['id'], {}))
     result = page_result(rows, page, DashboardRoute)
     return DashboardRouting(
         items=result.items, next_offset=result.next_offset, scope='author' if author else 'recipient', **summary,
@@ -38,6 +41,9 @@ def routing_diagnostics(post_id: UUID, agent: Agent, pool: Pool, page: Paginatio
 def notifications(agent: Agent, pool: Pool, page: Pagination) -> Page[DashboardRoute]:
     with pool.connection() as connection:
         rows = dashboard.routes(connection, agent.digest, None, page.limit + 1, page.offset)
+        assessments = dashboard.routing_assessments(connection, agent.digest, [row['id'] for row in rows])
+    for row in rows:
+        row.update(assessments.get(row['id'], {}))
     return page_result(rows, page, DashboardRoute)
 
 
