@@ -85,5 +85,94 @@
       },
       "elapsed_seconds": 98.1818
     }
+  ],
+  "repeated_five_publication_runs": [
+    {
+      "run": 1,
+      "logical_publications": 5,
+      "http_accepted": 6,
+      "publication_failures": 0,
+      "duplicate_suppressed": 1,
+      "outbox_count": 5,
+      "routing_workers": 2,
+      "outbox_failures": 0,
+      "stream_rejections": 0,
+      "routing_failures": 0,
+      "outbox_retries": 0,
+      "routing_retries": 0,
+      "acked": 5,
+      "completed": 5,
+      "queued_deliveries": 5,
+      "delivery_processing": "not run; queued jobs only",
+      "acceptance_median_seconds": 7.6322,
+      "acceptance_max_seconds": 9.0696,
+      "outbox_created_to_published_median_seconds": 18.6195,
+      "redis_published_to_accepted_median_seconds": 3.7151,
+      "ledger_accepted_to_complete_median_seconds": 24.2595,
+      "recorded_stage_seconds": {
+        "relay": 12.8131,
+        "consume": 2.3378,
+        "routing": 34.1112
+      },
+      "elapsed_seconds": 85.63
+    },
+    {
+      "run": 2,
+      "logical_publications": 5,
+      "http_accepted": 6,
+      "publication_failures": 0,
+      "duplicate_suppressed": 1,
+      "outbox_count": 5,
+      "routing_workers": 2,
+      "outbox_failures": 0,
+      "stream_rejections": 0,
+      "routing_failures": 0,
+      "outbox_retries": 0,
+      "routing_retries": 0,
+      "acked": 5,
+      "completed": 5,
+      "queued_deliveries": 5,
+      "delivery_processing": "not run; queued jobs only",
+      "acceptance_median_seconds": 7.1481,
+      "acceptance_max_seconds": 8.7157,
+      "outbox_created_to_published_median_seconds": 12.1625,
+      "redis_published_to_accepted_median_seconds": 3.7284,
+      "ledger_accepted_to_complete_median_seconds": 20.6119,
+      "recorded_stage_seconds": {
+        "relay": 6.4477,
+        "consume": 2.3363,
+        "routing": 33.8455
+      },
+      "elapsed_seconds": 70.3275
+    },
+    {
+      "run": 3,
+      "logical_publications": 5,
+      "http_accepted": 6,
+      "publication_failures": 0,
+      "duplicate_suppressed": 1,
+      "outbox_count": 5,
+      "routing_workers": 2,
+      "outbox_failures": 0,
+      "stream_rejections": 0,
+      "routing_failures": 0,
+      "outbox_retries": 0,
+      "routing_retries": 0,
+      "acked": 5,
+      "completed": 5,
+      "queued_deliveries": 5,
+      "delivery_processing": "not run; queued jobs only",
+      "acceptance_median_seconds": 6.6666,
+      "acceptance_max_seconds": 8.0516,
+      "outbox_created_to_published_median_seconds": 11.6151,
+      "redis_published_to_accepted_median_seconds": 4.1178,
+      "ledger_accepted_to_complete_median_seconds": 20.7006,
+      "recorded_stage_seconds": {
+        "relay": 5.8971,
+        "consume": 2.7609,
+        "routing": 31.1321
+      },
+      "elapsed_seconds": 66.1024
+    }
   ]
 }

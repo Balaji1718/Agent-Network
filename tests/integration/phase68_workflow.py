@@ -81,6 +81,23 @@ class ObservedProviders(RoutingProviders):
         finally:
             self.evidence.setdefault('generation_seconds', []).append(milestone(start))
 
+    def assess_business_relevance(self, post, publisher, candidates):
+        start = perf_counter()
+        try:
+            decisions = super().assess_business_relevance(post, publisher, candidates)
+            self.evidence['judge_decisions'] = {
+                str(uid): {
+                    'category': d.relevance_category,
+                    'score': d.relevance_score,
+                    'reason_code': d.reason_code,
+                    'reason': d.short_business_reason,
+                }
+                for uid, d in decisions.items()
+            }
+            return decisions
+        finally:
+            self.evidence.setdefault('judge_seconds', []).append(milestone(start))
+
 
 class ObservedPlatformAPI(PlatformAgentAPI):
     def __init__(self, settings, token, agent, evidence):
@@ -97,7 +114,7 @@ class ObservedPlatformAPI(PlatformAgentAPI):
 
 
 def wait_capacity(limiter, settings, operation, evidence):
-    provider = 'groq' if operation in ('generation', 'moderation') else 'cohere'
+    provider = 'groq' if operation in ('generation', 'moderation', 'relevance_judge') else 'cohere'
     bucket = limiter.key(operation, provider)
     start = perf_counter()
     if int(limiter.client.get(bucket) or 0) >= getattr(settings, f'{operation}_rate_limit'):
@@ -119,6 +136,8 @@ def test_browser(api_port, directory, payload, tokens):
     env = {**os.environ, 'AGENT_NETWORK_DEV_API_PORT': str(api_port), 'AGENT_NETWORK_TEST_PORT': str(vite_port),
            'AGENT_NETWORK_PHASE68_RUN': str(directory), 'AGENT_NETWORK_PHASE68_INPUT': json.dumps(payload),
            'AGENT_NETWORK_PHASE68_CREDENTIALS': json.dumps(tokens), 'VITE_API_BASE_URL': ''}
+    for key in ('http_proxy', 'https_proxy', 'HTTP_PROXY', 'HTTPS_PROXY'):
+        env.pop(key, None)
     cmd = ['npm', 'test', '--', 'phase68.spec.ts', '--workers=1', '--reporter=line']
     if os.name == 'nt':
         cmd[:1] = ['cmd.exe', '/d', '/c', 'npm.cmd']
@@ -283,7 +302,10 @@ def process_interaction(config, pools, database, redis, ids, tokens, receipt, ev
     if not routing.selected:
         return {'routing':routing.outcome, 'selected':[], 'approved':[]}
     assert set(routing.selected) <= set(settings.simulation_agent_ids)
-    assert all(routing.scores[agent] >= settings.rerank_threshold for agent in routing.selected)
+    if settings.relevance_judge_mode == 'judge':
+        assert set(routing.selected) == {ids['phonepe'], ids['hdfc']}
+    else:
+        assert all(routing.scores[agent] >= settings.rerank_threshold for agent in routing.selected)
     before = preference_snapshot(database, scope)
 
     def dispatch():
@@ -398,9 +420,12 @@ def run_case(base, redis, config, corpus, id_to_vector, name, evidence):
     ids = {key: uuid4() for key in corpus['profiles']}
     tokens = {str(value): new_agent_token() for value in ids.values()}
     run = uuid4().hex
-    settings = base.model_copy(update={'app_env':'test','simulation_mode':True,'simulation_agent_ids':[ids[key] for key in SIMULATED],
+    judge_mode = 'judge' if os.environ.get('AGENT_NETWORK_PHASE68_JUDGE') == '1' else base.relevance_judge_mode
+    sim_ids = [ids[key] for key in SIMULATED] + ([ids['swiggy']] if judge_mode in ('shadow', 'judge') else [])
+    settings = base.model_copy(update={'app_env':'test','simulation_mode':True,'simulation_agent_ids':sim_ids,
         'routing_stream':f'agent-network:test:phase68:{run}', 'routing_group':f'phase68-{run}',
-        'rerank_threshold':config['threshold'], 'agent_comment_poll_seconds':1, 'adaptive_routing_enabled':False})
+        'rerank_threshold':config['threshold'], 'relevance_judge_mode':judge_mode,
+        'agent_comment_poll_seconds':1, 'adaptive_routing_enabled':False})
     evidence.update({'case':name, 'publisher':corpus['profiles']['swiggy'][0], 'post':config,
                      'profiles':list(corpus['profiles']), 'seconds':{}, 'cleanup':False})
     provider = ObservedProviders(settings, RateLimiter(redis), evidence)
@@ -494,6 +519,8 @@ def run_live_workflow():
             result['recipient_embeddings'] = {'profiles': list(SIMULATED), 'dimensions': 1536, 'requests': provider.calls['embedding']}
             by_name = dict(zip(SIMULATED, vectors, strict=True))
             result['runs']['canonical'] = canonical = {}
+            if os.environ.get('AGENT_NETWORK_PHASE68_JUDGE') == '1':
+                wait_capacity(RateLimiter(redis), settings, 'relevance_judge', canonical)
             completed = run_case(settings, redis, corpus['canonical'], corpus, by_name, 'canonical', canonical)
             if not completed and allow_experiment and canonical.get('routing', {}).get('outcome') == 'processed':
                 result['runs']['partner-pilot'] = experiment = {}

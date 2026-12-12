@@ -1,14 +1,18 @@
 from dataclasses import dataclass, field
 from datetime import timedelta
+import json
+import logging
 from uuid import UUID
 
 from pgvector import Vector
 
 from ..repositories import retrieval, routing, routing_events
 from ..services.ranking import fuse, ranked_matches
-from ..services.relevance_judge import judge_matches
+from ..services.relevance_judge import apply_judgments, judge_matches
 from ..services.routing_text import post_query, recipient_document
 from .events import Failure, measure, retry_delay
+
+logger = logging.getLogger("agent_network.routing_worker")
 
 
 @dataclass
@@ -190,19 +194,31 @@ class RoutingWorker:
                     "interest_manifesto": post["publisher_interest_manifesto"],
                 }
                 with measure(result.timings, "relevance_judge"):
-                    judgments = self.providers.assess_business_relevance(
-                        post, publisher, [profiles[candidate.agent_id] for candidate in assessed_candidates],
-                    )
-                if settings.relevance_judge_mode == "shadow":
-                    selection_policy = "GROQ_SHADOW_V1"
-                else:
-                    selection_policy = "GROQ_JUDGE_V1"
-                    applied_threshold = settings.relevance_judge_threshold
-                    matches = judge_matches(
-                        assessed_candidates, judgments,
-                        threshold=settings.relevance_judge_threshold,
-                        limit=settings.max_routing_recipients,
-                    )
+                    if settings.relevance_judge_mode == "shadow":
+                        selection_policy = "GROQ_SHADOW_V1"
+                        try:
+                            judgments = self.providers.assess_business_relevance(
+                                post, publisher, [profiles[candidate.agent_id] for candidate in assessed_candidates],
+                            )
+                            apply_judgments(assessed_candidates, judgments)
+                        except Failure as error:
+                            logger.warning(
+                                json.dumps(
+                                    {"event": "shadow_relevance_judge_skipped", "error_code": error.code},
+                                    sort_keys=True,
+                                )
+                            )
+                    else:
+                        judgments = self.providers.assess_business_relevance(
+                            post, publisher, [profiles[candidate.agent_id] for candidate in assessed_candidates],
+                        )
+                        selection_policy = "GROQ_JUDGE_V1"
+                        applied_threshold = settings.relevance_judge_threshold
+                        matches = judge_matches(
+                            assessed_candidates, judgments,
+                            threshold=settings.relevance_judge_threshold,
+                            limit=settings.max_routing_recipients,
+                        )
         with measure(result.timings, "persistence"):
             with self.pool.connection() as connection:
                 routing_events.lock_claim(connection, event_id, token)

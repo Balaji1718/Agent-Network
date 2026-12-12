@@ -232,6 +232,8 @@ def test_groq_judge_logs_sanitized_diagnostics_without_reasoning_or_secrets(monk
     assert error.value.code == "invalid_relevance_judgment"
     assert error.value.permanent is True
     assert "output_truncation" in caplog.text
+    assert '"response_length": 64' in caplog.text
+    assert "0.99" not in caplog.text
     assert "SECRET_HIDDEN_REASONING" not in caplog.text
     assert "synthetic-secret-key" not in caplog.text
 

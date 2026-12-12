@@ -101,7 +101,7 @@ def log_relevance_diagnostic(
                 "field": field,
                 "error_type": error_type,
                 "finish_reason": finish_reason,
-                "bounded_response_evidence": sanitize_response_evidence(response_evidence),
+                "response_length": len(response_evidence) if isinstance(response_evidence, str) else 0,
             },
             sort_keys=True,
         )
@@ -150,23 +150,23 @@ def validate_relevance_batch(
                 response_evidence=response_evidence,
             )
             raise Failure("invalid_relevance_judgment", permanent=True)
-        allowed_evidence = tuple(
-            normalize_quote_text(source)
-            for source in (*post_texts, *publisher_texts, *candidate_texts[candidate_id])
-        )
-        if any(
-            not normalize_quote_text(quote)
-            or not any(normalize_quote_text(quote) in source for source in allowed_evidence)
-            for quote in decision.evidence_quotes
-        ):
-            log_relevance_diagnostic(
-                validation_stage="evidence_quotation_validation",
-                field="evidence_quotes",
-                error_type="unsupported_evidence_quote",
-                finish_reason=finish_reason,
-                response_evidence=response_evidence,
+        if decision.relevance_category in POSITIVE_CATEGORIES:
+            allowed_evidence = tuple(
+                normalize_quote_text(source)
+                for source in (*post_texts, *publisher_texts, *candidate_texts[candidate_id])
             )
-            raise Failure("invalid_relevance_judgment", permanent=True)
+            if not decision.evidence_quotes or any(
+                not normalize_quote_text(quote)
+                or not any(normalize_quote_text(quote) in source for source in allowed_evidence)
+                for quote in decision.evidence_quotes
+            ):
+                log_relevance_diagnostic(
+                    validation_stage="evidence_quotation_validation",
+                    field="evidence_quotes",
+                    error_type="unsupported_evidence_quote",
+                    finish_reason=finish_reason,
+                )
+                raise Failure("invalid_relevance_judgment", permanent=True)
         if decision.relevance_category in POSITIVE_CATEGORIES and (
             decision.reason_code not in {"direct_capability", "complementary_capability"}
         ):
@@ -206,14 +206,20 @@ def sanitize_business_reason(value: str) -> str:
     return " ".join(cleaned.split())[:240]
 
 
-def judge_matches(candidates, judgments, *, threshold: float, limit: int):
-    qualified = []
+def apply_judgments(candidates, judgments) -> None:
     for candidate in candidates:
         judgment = judgments[candidate.agent_id]
         candidate.judge_score = judgment.relevance_score
         candidate.judge_category = judgment.relevance_category
         candidate.judge_reason_code = judgment.reason_code
         candidate.judge_reason = sanitize_business_reason(judgment.short_business_reason)
+
+
+def judge_matches(candidates, judgments, *, threshold: float, limit: int):
+    apply_judgments(candidates, judgments)
+    qualified = []
+    for candidate in candidates:
+        judgment = judgments[candidate.agent_id]
         if (
             judgment.relevance_category in POSITIVE_CATEGORIES
             and judgment.relevance_score >= threshold

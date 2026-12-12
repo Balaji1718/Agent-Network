@@ -9,8 +9,10 @@ The follow-up implementation adds a default-off, structured Groq relevance-judge
 Bounded live Groq `openai/gpt-oss-20b` evaluation after the fix (at `0.75` judge threshold, production policy unchanged):
 - Canonical Swiggy post (`"5% off all deliveries on Diwali."`) against PhonePe, HDFC Bank, Bajaj Auto, and four independent holdout hard negatives (`fraud`, `claims`, `cold`, `freight`): selected **PhonePe** (`DIRECT_RELEVANCE`, `0.95`) and **HDFC Bank** (`DIRECT_RELEVANCE`, `0.95`), and excluded **Bajaj Auto** (`IRRELEVANT`, `0.00`) and all four hard negatives (`fraud` `0.55`, `claims` `0.55`, `cold` `0.00`, `freight` `0.00`).
 - Independent hard-negative post (`"Swiggy opens customer-support training center"`) against PhonePe, HDFC Bank, and Bajaj Auto: selected **zero** recipients (all `IRRELEVANT`, `0.00`).
+- 8-case frozen holdout evaluation ([judge holdout fixture](../tests/fixtures/phase-6.8-judge-holdout.json)): **Precision 1.000, Recall 1.000, F1 1.000** (`tp=5, fp=0, fn=0, hard_fp=0, ambiguous_selected=0`, `5/5` coverage, mean `1.841s`, max `2.765s`).
+- Genuine canonical E2E workflow in isolated `judge` mode: passed in `209.61s`, selecting **PhonePe** (`0.95`) and **HDFC Bank** (`0.92`) and excluding **Bajaj Auto** (`0.10`), with two approved autonomous comments, `COMMENTED` feedback, learning weight `0.0500` each, and desktop + mobile screenshots (`docs/phase-6.8-screenshots/canonical-mobile-routing.png`).
 
-Latest deterministic validation: **105 backend tests passed**; frontend production build/type check passed; **PostgreSQL adaptive-learning regression tests** and **bounded live concurrency benchmark** (`1`, `5`, and `10` simultaneous publications) passed with zero failures or retries. Production defaults remain `cohere`, threshold `0.75`, and `ADAPTIVE_ROUTING_ENABLED=false`.
+Latest deterministic validation: **106 backend tests passed**; frontend production build/type check passed; **24 Playwright tests passed and 3 opt-in tests were skipped** (after bypassing `http_proxy`/`https_proxy` for loopback); **4 PostgreSQL adaptive-learning regression tests passed**; **1/5/10 and 3x5 bounded concurrency workloads** passed with zero failures or retries. Production defaults remain `cohere`, threshold `0.75`, and `ADAPTIVE_ROUTING_ENABLED=false`.
 
 ## Stage outcomes
 

@@ -191,6 +191,65 @@ def test_experimental_judge_is_bounded_and_cohere_policy_remains_separate(
     assert assessments[0]["threshold"] == .75
     if mode == "judge":
         assert queued[0].rerank_score == .08 and queued[0].judge_score == .82
+    else:
+        assessed_arg = assessments[0]["candidates"][0] if "candidates" in assessments[0] else None
+        if assessed_arg is not None:
+            assert assessed_arg.judge_score == .82 and assessed_arg.judge_category == "COMPLEMENTARY_OPPORTUNITY"
+
+
+def test_shadow_mode_failure_does_not_block_cohere_routing(monkeypatch):
+    from contextlib import contextmanager
+    from app.workers import routing_worker as rw_module
+
+    target = uid(1)
+    post = {
+        "id": uid(2), "author_agent_id": uid(4), "title": "Offer", "topic": "food",
+        "content": "5% off all deliveries", "moderation_status": "APPROVED",
+        "expired": False, "publisher_eligible": True, "post_embedding": [1.0, 0.0], "embedding_model": "embed-v4.0",
+        "publisher_industry_category": "food", "publisher_interest_manifesto": "Delivery.",
+    }
+    profile = {"id": target, "company_name": "Merchant Payments", "industry_category": "payments", "interest_manifesto": "Offers."}
+    settings = Settings(
+        _env_file=None, app_env="test", simulation_mode=True,
+        simulation_agent_ids=[uid(4), target], relevance_judge_mode="shadow",
+        rerank_threshold=.75,
+    )
+    queued = []
+    assessments = []
+
+    class Pool:
+        @contextmanager
+        def connection(self):
+            yield object()
+
+    class Providers:
+        def embed(self, query):
+            return [1.0, 0.0]
+
+        def rerank(self, query, documents):
+            return {0: .90}
+
+        def assess_business_relevance(self, received_post, publisher, candidates):
+            raise Failure("invalid_relevance_judgment", permanent=True)
+
+    monkeypatch.setattr(retrieval, "eligibility_summary", lambda *args: {"count": 1, "bounded_ids": [target]})
+    monkeypatch.setattr(retrieval, "dense_candidates", lambda *args, **kwargs: [{"id": target, "cosine_distance": .1, "cosine_similarity": .9}])
+    monkeypatch.setattr(retrieval, "lexical_routing_candidates", lambda *args: [])
+    monkeypatch.setattr(retrieval, "interest_profiles", lambda *args: [profile])
+    monkeypatch.setattr(routing, "source_post", lambda *args, **kwargs: post)
+    monkeypatch.setattr(routing, "queue_recipients", lambda _c, _p, _e, rows, _limit: queued.extend(rows) or [r.agent_id for r in rows])
+    monkeypatch.setattr(routing, "record_assessments", lambda _c, _p, _e, candidates, **kwargs: assessments.append((candidates, kwargs)))
+    monkeypatch.setattr(routing, "set_processing", lambda *args: True)
+    monkeypatch.setattr(routing_events, "lock_claim", lambda *args: None)
+    monkeypatch.setattr(routing_events, "finish", lambda *args, **kwargs: None)
+    worker = RoutingWorker(Pool(), Providers(), settings)
+    monkeypatch.setattr(worker, "start", lambda *args: (post, None))
+
+    result = worker.process({"event_id": uid(3), "claim_token": uid(5), "attempt_count": 1})
+    assert result.outcome == "processed"
+    assert result.selected == [target]
+    assert assessments[0][1]["policy"] == "GROQ_SHADOW_V1"
+    assert assessments[0][0][0].judge_score is None
 
 
 @pytest.mark.parametrize("values", [[0.0, 0.0], [1.0], [float("inf"), 0.0], [True, 0.0]])

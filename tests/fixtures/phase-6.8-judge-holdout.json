@@ -1,0 +1,103 @@
+{
+  "cases_evaluated": 8,
+  "threshold": 0.75,
+  "tp": 5,
+  "fp": 0,
+  "fn": 0,
+  "hard_fp": 0,
+  "ambiguous_selected": 0,
+  "notifications": 5,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "candidate_coverage": "5/5",
+  "groq_judge_calls": 8,
+  "mean_latency_seconds": 1.841,
+  "max_latency_seconds": 2.765,
+  "per_case": [
+    {
+      "id": "food-dispatch",
+      "selected": [
+        "meal"
+      ],
+      "relevant": [
+        "meal"
+      ],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 2.765
+    },
+    {
+      "id": "qr-offers",
+      "selected": [
+        "wallet"
+      ],
+      "relevant": [
+        "wallet"
+      ],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.996
+    },
+    {
+      "id": "statement-credit",
+      "selected": [
+        "card"
+      ],
+      "relevant": [
+        "card"
+      ],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.717
+    },
+    {
+      "id": "battery-housing",
+      "selected": [
+        "auto"
+      ],
+      "relevant": [
+        "auto"
+      ],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.654
+    },
+    {
+      "id": "medical-cold",
+      "selected": [
+        "cold"
+      ],
+      "relevant": [
+        "cold"
+      ],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.779
+    },
+    {
+      "id": "no-legal-match",
+      "selected": [],
+      "relevant": [],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.813
+    },
+    {
+      "id": "blocked-cold",
+      "selected": [],
+      "relevant": [],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.516
+    },
+    {
+      "id": "inactive-returns",
+      "selected": [],
+      "relevant": [],
+      "hard_fp": [],
+      "ambiguous_selected": [],
+      "latency_seconds": 1.491
+    }
+  ]
+}
