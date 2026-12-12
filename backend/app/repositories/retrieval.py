@@ -27,6 +27,20 @@ LEXICAL_QUERY = """
     LIMIT %(limit)s
 """
 
+ADAPTIVE_QUERY = """
+    SELECT state.agent_id AS id,
+           state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s AS cosine_distance,
+           1 - (state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s) AS cosine_similarity
+    FROM agent_network.agent_preference_state AS state
+    JOIN agent_network.agents AS candidate ON candidate.id = state.agent_id
+    WHERE state.adaptive_weight > 0 AND state.profile_version = candidate.profile_version
+        AND candidate.id IN (
+            SELECT agent_id FROM agent_network.eligible_agents_for_post(%(post_id)s)
+        )
+    ORDER BY state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s
+    LIMIT %(limit)s
+"""
+
 
 def eligible_agents(connection: Connection, post_id: UUID):
     return connection.execute(
@@ -66,6 +80,33 @@ def dense_exact_bounded(connection: Connection, eligible_ids: list[UUID], embedd
         FROM agent_network.agents WHERE id = ANY(%(ids)s) AND interest_embedding IS NOT NULL
         ORDER BY cosine_distance, id LIMIT %(limit)s
         """, {"embedding": Vector(embedding), "ids": eligible_ids, "limit": limit},
+    ).fetchall()
+
+
+def adaptive_candidates(connection: Connection, post_id: UUID, embedding: Sequence[float], *, limit: int = 50):
+    with connection.transaction():
+        connection.execute("SET LOCAL hnsw.iterative_scan = 'strict_order'")
+        return connection.execute(
+            ADAPTIVE_QUERY, {"post_id": post_id, "embedding": Vector(embedding), "limit": limit}
+        ).fetchall()
+
+
+def adaptive_exact_bounded(
+    connection: Connection, eligible_ids: list[UUID], embedding: Sequence[float], limit: int,
+):
+    return connection.execute(
+        """
+        SELECT state.agent_id AS id,
+               state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s AS cosine_distance,
+               1 - (state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s) AS cosine_similarity
+        FROM agent_network.agent_preference_state AS state
+        JOIN agent_network.agents AS candidate ON candidate.id = state.agent_id
+        WHERE state.agent_id = ANY(%(ids)s) AND state.adaptive_weight > 0
+            AND state.profile_version = candidate.profile_version
+        ORDER BY state.effective_embedding OPERATOR(extensions.<=>) %(embedding)s, state.agent_id
+        LIMIT %(limit)s
+        """,
+        {"embedding": Vector(embedding), "ids": eligible_ids, "limit": limit},
     ).fetchall()
 
 

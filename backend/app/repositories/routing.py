@@ -54,7 +54,8 @@ def queue_recipients(connection: Connection, post_id: UUID, event_id: UUID, rank
     payload = json.dumps([
         {
             "target_agent_id": str(candidate.agent_id), "dense_rank": candidate.dense_rank,
-            "vector_similarity": candidate.vector_similarity, "lexical_rank": candidate.lexical_rank,
+            "vector_similarity": candidate.vector_similarity, "adaptive_rank": candidate.adaptive_rank,
+            "adaptive_similarity": candidate.adaptive_similarity, "lexical_rank": candidate.lexical_rank,
             "lexical_score": candidate.lexical_score, "hybrid_rrf_score": candidate.rrf_score,
             "rerank_score": candidate.rerank_score,
         }
@@ -65,7 +66,8 @@ def queue_recipients(connection: Connection, post_id: UUID, event_id: UUID, rank
         WITH eligible AS (
             SELECT candidate.* FROM jsonb_to_recordset(%(payload)s::jsonb) AS candidate(
                 target_agent_id uuid, dense_rank integer, vector_similarity double precision,
-                lexical_rank integer, lexical_score real, hybrid_rrf_score double precision, rerank_score double precision
+                adaptive_rank integer, adaptive_similarity double precision, lexical_rank integer,
+                lexical_score real, hybrid_rrf_score double precision, rerank_score double precision
             )
             WHERE candidate.target_agent_id IN (
                 SELECT agent_id FROM agent_network.eligible_agents_for_post(%(post)s)
@@ -74,10 +76,12 @@ def queue_recipients(connection: Connection, post_id: UUID, event_id: UUID, rank
             LIMIT %(limit)s
         ), selected AS (
             INSERT INTO agent_network.routing_logs (
-                post_id, target_agent_id, dense_rank, vector_similarity, lexical_rank,
+                post_id, target_agent_id, dense_rank, vector_similarity, adaptive_rank,
+                adaptive_similarity, lexical_rank,
                 lexical_score, hybrid_rrf_score, rerank_score, processed_at
             )
-            SELECT %(post)s, target_agent_id, dense_rank, vector_similarity, lexical_rank,
+            SELECT %(post)s, target_agent_id, dense_rank, vector_similarity, adaptive_rank,
+                adaptive_similarity, lexical_rank,
                 lexical_score, hybrid_rrf_score, rerank_score, statement_timestamp()
             FROM eligible ON CONFLICT (post_id, target_agent_id) DO NOTHING
             RETURNING id, target_agent_id

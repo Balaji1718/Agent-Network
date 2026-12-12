@@ -28,6 +28,7 @@ def test_health_endpoint():
         ("worker_database_url", "postgresql://agent_network_worker.project@db.example.invalid/db?sslmode=require"),
         ("delivery_database_url", "postgresql://agent_network_worker.project@db.example.invalid/db?sslmode=verify-full"),
         ("agent_runtime_database_url", "postgresql://agent_network_agent.project@db.example.invalid/db?sslmode=require"),
+        ("learning_database_url", "postgresql://agent_network_worker.project@db.example.invalid/db?sslmode=verify-full"),
         ("trusted_platform_api_url", "http://api.example.invalid"),
         ("trusted_platform_api_url", "https://user@api.example.invalid"),
     ],
@@ -84,6 +85,7 @@ def test_settings_accept_tls_urls_and_approved_dimensions():
         _env_file=None,
         database_url="postgresql://db.example.invalid/db",
         worker_database_url="postgresql://agent_network_worker.project@db.example.invalid/db?sslmode=verify-full",
+        learning_database_url="postgresql://agent_network_learning.project@db.example.invalid/db?sslmode=verify-full",
         redis_url="rediss://redis.example.invalid",
         embedding_dimensions=1536,
     )
@@ -91,4 +93,5 @@ def test_settings_accept_tls_urls_and_approved_dimensions():
     assert settings.embedding_dimensions == 1536
     assert settings.database_url is not None
     assert settings.worker_database_url is not None
+    assert settings.learning_database_url is not None
     assert settings.redis_url is not None

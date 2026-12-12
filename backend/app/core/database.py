@@ -48,6 +48,12 @@ def create_moderator_pool(settings: Settings) -> ConnectionPool:
     )
 
 
+def create_learning_pool(settings: Settings) -> ConnectionPool:
+    return restricted_pool(
+        settings.learning_database_url, "agent_network_learning", "LEARNING_DATABASE_URL"
+    )
+
+
 def restricted_pool(url, role: str, setting: str) -> ConnectionPool:
     if url is None:
         raise ApplicationDatabaseError(f"{setting} is required for database operations.")

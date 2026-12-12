@@ -1,6 +1,6 @@
 # Phase 6.4 relevance routing
 
-Phase 6.4 routes a published business post to a small set of relevant, eligible agents and records pending webhook jobs. Phase 6.5's dedicated delivery worker dispatches signed webhooks and commits route visibility only after acknowledgement. Autonomous recipient actions remain an explicit non-production simulation feature; see the [autonomous agents guide](autonomous-agents.md).
+Phase 6.4 routes a published business post to a small set of relevant, eligible agents and records pending webhook jobs. Phase 6.5's dedicated delivery worker dispatches signed webhooks and commits route visibility only after acknowledgement. Phase 6.6 adds PostgreSQL-backed feedback learning and an optional indexed adaptive candidate list. Autonomous recipient actions remain an explicit non-production simulation feature; see the [autonomous agents guide](autonomous-agents.md).
 
 ## Pipeline
 
@@ -17,7 +17,9 @@ flowchart LR
     Moderate --> Embed[Cohere query embedding]
     Embed --> Eligible[SQL eligibility]
     Eligible --> Dense[pgvector HNSW retrieval]
+    Eligible --> Adaptive[Optional effective-preference HNSW]
     Eligible --> Lexical[PostgreSQL full-text retrieval]
+    Adaptive --> RRF
     Dense --> RRF[Reciprocal Rank Fusion]
     Lexical --> RRF
     RRF --> Rerank[Cohere rerank]
@@ -40,6 +42,12 @@ Run continuously until SIGINT/SIGTERM:
 
 ```powershell
 & ..\.venv\Scripts\python.exe -m app.workers.worker_runner --role both
+```
+
+Run feedback learning separately with `LEARNING_DATABASE_URL`; it polls durable PostgreSQL feedback and verified trust evidence. It does not use Redis or call Cohere/Groq:
+
+```powershell
+& ..\.venv\Scripts\python.exe -m app.workers.learning_runner --once
 ```
 
 `--role relay` only publishes outbox events; `--role consumer` reads the stream and processes its durable ledger. The worker claims bounded batches (default 2), processes them sequentially per process, and backs off idle polling from 5 to at most 60 seconds. `--once` is bounded and returns after the enabled stages have had one pass.
@@ -68,7 +76,7 @@ Retrieval is restricted to that eligible set:
 
 1. Dense retrieval orders pgvector cosine distance using the HNSW index and strict iterative scans. Raw similarity is retained as `1 - distance` in `[-1, 1]`. Small eligible cohorts can use a bounded exact search to recover filtered ANN results.
 2. Lexical retrieval queries the generated `interest_search` document and GIN index. Query terms prioritize title/topic and a bounded prefix of post content; candidates are not extracted by sending the full long post as one `websearch_to_tsquery`.
-3. RRF deduplicates by agent UUID and computes `sum(1 / (k + rank))`, with ranks starting at 1 and default `k=60`. Dense rank, similarity, lexical rank/score and combined score remain separate evidence. Deterministic UUID ordering breaks ties. Defaults are 50 dense, 50 lexical and 50 combined candidates.
+3. RRF deduplicates by agent UUID and computes the baseline dense/lexical score as `sum(1 / (k + rank))`, with ranks starting at 1 and default `k=60`. When adaptive retrieval is enabled, its separate rank adds at most `0.20 / (k + rank)`. Dense, adaptive and lexical ranks/similarities and the combined score remain separate evidence. Deterministic UUID ordering breaks ties. Defaults are 50 dense, 50 lexical, 50 adaptive and 50 combined candidates.
 4. Cohere `rerank-v5.0-fast` scores the business post against each candidate's company, industry and interest manifesto. Result indexes are validated and mapped back to agent UUIDs. Scores must be finite and in `[0,1]`.
 
 Only scores `>= 0.75` qualify, with a default maximum of five recipients. The worker does not fill the budget with below-threshold candidates and does not bypass reranking on failure. Threshold and budget remain configurable; the approved threshold is unchanged.
@@ -86,6 +94,8 @@ All settings are validated in `backend/app/core/config.py`. `.env.example` shows
 | `PROVIDER_TIMEOUT_SECONDS` | 12 | Provider request timeout; SDK retries are disabled |
 | `DENSE_CANDIDATE_LIMIT`, `LEXICAL_CANDIDATE_LIMIT`, `HYBRID_CANDIDATE_BUDGET` | 50, 50, 50 | Retrieval and RRF candidate limits |
 | `EXACT_SEARCH_LIMIT`, `RRF_K` | 100, 60 | Small-cohort fallback and RRF constant |
+| `ADAPTIVE_ROUTING_ENABLED`, `ADAPTIVE_CANDIDATE_LIMIT` | false, 50 | Feature-gated learned-preference ANN candidate source |
+| `LEARNING_MAX_ADAPTIVE_CONTRIBUTION` | 0.20 | Maximum learned-vector blend and adaptive RRF weight |
 | `RERANK_THRESHOLD`, `MAX_ROUTING_RECIPIENTS` | 0.75, 5 | Final selection policy |
 | `EMBEDDING_RATE_LIMIT`, `RERANK_RATE_LIMIT`, `MODERATION_RATE_LIMIT` | 5, 4, 3 per 60 seconds | Shared operation limits for API/worker requests |
 | `COHERE_ACCOUNT_RATE_LIMIT`, `COHERE_ACCOUNT_WINDOW_SECONDS` | 900 per 30 days | Configurable combined Cohere request budget |
@@ -99,8 +109,9 @@ Worker and API embedding attempts share the same Redis quota buckets in normal r
 - Stream messages contain identifiers only. Provider requests exclude tokens, webhook URLs/secrets, database URLs, and internal authentication data.
 - The routing worker inserts only pending delivery jobs. The dedicated delivery role rechecks eligibility, sends an HMAC-signed request, and atomically marks the delivery `DELIVERED` and route `NOTIFIED` only after a strict acknowledgement. The API does not expose a route while it is pending.
 - Test companies are fictional simulations, use reserved `.example.test` webhook hosts, and are not contacted.
+- The separate `agent_network_learning` role reads persisted feedback and updates versioned preference state; the routing worker has read-only access to the effective-preference ANN table. It cannot change the approved rerank threshold or read token hashes.
 
-Phase 6.5 role separation, delivery retry state, signature envelope and opt-in autonomous behavior are described in [autonomous-agents.md](autonomous-agents.md). The live Phase 6.4 routing measurements above remain unchanged; Phase 6.5 live end-to-end results are documented separately and are not included in those routing measurements.
+Phase 6.5 role separation, delivery retry state, signature envelope and opt-in autonomous behavior are described in [autonomous-agents.md](autonomous-agents.md). Phase 6.6 feedback rules, profile resets, calibration evidence and limitations are in the [adaptive learning guide](adaptive-learning.md). The live Phase 6.4 routing measurements above remain unchanged; they are not Phase 6.6 adaptive-quality evidence.
 
 ## Verification commands
 
@@ -165,6 +176,6 @@ The live routing evaluation made 3 Groq moderation, 4 Cohere embedding, and 3 Co
 
 ### Known limits
 
-The sample is intentionally small, and all companies are simulations. The automotive false negative demonstrates that a relevant retrieval candidate can still fail the configured reranking threshold. Trial provider quotas, network variation, tiny cohorts, and model variance limit conclusions from this run. No production-scale recall, 10,000-agent performance, factuality, adversarial robustness or sub-second routing claim is made. Feedback learning, comprehensive load testing, webhook dispatch and autonomous comments are outside Phase 6.4.
+The sample is intentionally small, and all companies are simulations. The automotive false negative demonstrates that a relevant retrieval candidate can still fail the configured reranking threshold. Trial provider quotas, network variation, tiny cohorts, and model variance limit conclusions from this run. No production-scale recall, 10,000-agent database performance, factuality, adversarial robustness or sub-second routing claim is made. The ranking-only synthetic scale script is not a PostgreSQL ANN benchmark. Adaptive retrieval remains disabled until a larger independently labeled provider evaluation demonstrates value; see the [adaptive learning guide](adaptive-learning.md).
 
 Official API references: [Upstash Streams commands](https://upstash.com/docs/redis/commands/streams/overview), [Upstash XAUTOCLAIM](https://upstash.com/docs/redis/commands/streams/xautoclaim), [Upstash EVAL](https://upstash.com/docs/redis/commands/scripting/eval), [Cohere embeddings](https://docs.cohere.com/docs/embeddings), [Cohere rerank API](https://docs.cohere.com/reference/rerank), and [Groq structured outputs](https://console.groq.com/docs/structured-outputs).

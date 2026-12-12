@@ -1,0 +1,29 @@
+{
+  "source": "Previously recorded Phase 6.4 live Cohere rerank results; no provider responses are synthesized.",
+  "cases": [
+    {
+      "scenario": "diwali",
+      "recipient": "HDFC Bank",
+      "relevant": true,
+      "rerank_score": 0.7603302
+    },
+    {
+      "scenario": "diwali",
+      "recipient": "PhonePe",
+      "relevant": true,
+      "rerank_score": 0.75307566
+    },
+    {
+      "scenario": "explicit_block",
+      "recipient": "PhonePe",
+      "relevant": true,
+      "rerank_score": 0.75307566
+    },
+    {
+      "scenario": "automotive",
+      "recipient": "Bajaj Auto",
+      "relevant": true,
+      "rerank_score": 0.6893812
+    }
+  ]
+}

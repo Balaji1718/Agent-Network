@@ -7,6 +7,8 @@ class Candidate:
     agent_id: UUID
     dense_rank: int | None = None
     vector_similarity: float | None = None
+    adaptive_rank: int | None = None
+    adaptive_similarity: float | None = None
     lexical_rank: int | None = None
     lexical_score: float | None = None
     rrf_score: float = 0
@@ -21,7 +23,9 @@ def unique_ranks(rows):
             yield len(seen), row
 
 
-def fuse(dense, lexical, *, k: int, limit: int) -> list[Candidate]:
+def fuse(dense, lexical, *, k: int, limit: int, adaptive=None, adaptive_weight: float = 0.20) -> list[Candidate]:
+    if not 0 <= adaptive_weight <= 0.20:
+        raise ValueError("Adaptive RRF contribution must be between zero and 0.20.")
     candidates: dict[UUID, Candidate] = {}
     for rank, row in unique_ranks(dense):
         candidate = candidates.setdefault(row["id"], Candidate(row["id"]))
@@ -33,6 +37,11 @@ def fuse(dense, lexical, *, k: int, limit: int) -> list[Candidate]:
         candidate.lexical_rank = rank
         candidate.lexical_score = row["lexical_score"]
         candidate.rrf_score += 1 / (k + rank)
+    for rank, row in unique_ranks(adaptive or []):
+        candidate = candidates.setdefault(row["id"], Candidate(row["id"]))
+        candidate.adaptive_rank = rank
+        candidate.adaptive_similarity = row["cosine_similarity"]
+        candidate.rrf_score += adaptive_weight / (k + rank)
     return sorted(candidates.values(), key=lambda row: (-row.rrf_score, row.agent_id))[:limit]
 
 

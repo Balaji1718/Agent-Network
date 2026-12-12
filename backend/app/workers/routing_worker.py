@@ -15,6 +15,7 @@ class RoutingResult:
     outcome: str = "started"
     eligible_count: int = 0
     dense: list[UUID] = field(default_factory=list)
+    adaptive: list[UUID] = field(default_factory=list)
     lexical: list[UUID] = field(default_factory=list)
     hybrid: list[UUID] = field(default_factory=list)
     scores: dict[UUID, float] = field(default_factory=dict)
@@ -117,7 +118,7 @@ class RoutingWorker:
             with measure(result.timings, "sql_filter"):
                 eligibility = retrieval.eligibility_summary(connection, post_id, settings.exact_search_limit)
             result.eligible_count = eligibility["count"]
-            dense, lexical = [], []
+            dense, adaptive, lexical = [], [], []
             if result.eligible_count:
                 with measure(result.timings, "dense"):
                     dense = retrieval.dense_candidates(connection, post_id, embedding, limit=settings.dense_candidate_limit)
@@ -133,10 +134,28 @@ class RoutingWorker:
                     lexical = retrieval.lexical_routing_candidates(
                         connection, post_id, f"{post['title']} {post['topic']}", post["content"], settings.lexical_candidate_limit,
                     )
+                if settings.adaptive_routing_enabled and settings.learning_max_adaptive_contribution > 0:
+                    with measure(result.timings, "adaptive"):
+                        adaptive = retrieval.adaptive_candidates(
+                            connection, post_id, embedding, limit=settings.adaptive_candidate_limit,
+                        )
+                        if (
+                            result.eligible_count <= settings.exact_search_limit
+                            and len(adaptive) < min(result.eligible_count, settings.adaptive_candidate_limit)
+                        ):
+                            adaptive = retrieval.adaptive_exact_bounded(
+                                connection, eligibility["bounded_ids"], embedding, settings.adaptive_candidate_limit,
+                            )
+                    adaptive.sort(key=lambda row: (row["cosine_distance"], row["id"]))
             result.dense = [row["id"] for row in dense]
+            result.adaptive = [row["id"] for row in adaptive]
             result.lexical = [row["id"] for row in lexical]
             with measure(result.timings, "rrf"):
-                candidates = fuse(dense, lexical, k=settings.rrf_k, limit=settings.hybrid_candidate_budget)
+                candidates = fuse(
+                    dense, lexical, adaptive=adaptive,
+                    adaptive_weight=settings.learning_max_adaptive_contribution,
+                    k=settings.rrf_k, limit=settings.hybrid_candidate_budget,
+                )
                 result.hybrid = [candidate.agent_id for candidate in candidates]
             profiles = {}
             if candidates:

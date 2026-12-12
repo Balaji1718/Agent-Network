@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     delivery_database_url: SecretStr | None = None
     agent_runtime_database_url: SecretStr | None = None
     moderator_database_url: SecretStr | None = None
+    learning_database_url: SecretStr | None = None
     agent_registration_secret: SecretStr | None = None
     trusted_platform_api_url: str = "http://127.0.0.1:8000"
     simulation_mode: bool = False
@@ -78,6 +79,16 @@ class Settings(BaseSettings):
     hybrid_candidate_budget: int = Field(default=50, ge=1, le=100)
     exact_search_limit: int = Field(default=100, ge=0, le=500)
     rrf_k: int = Field(default=60, ge=1, le=1000)
+    adaptive_routing_enabled: bool = False
+    adaptive_candidate_limit: int = Field(default=50, ge=1, le=200)
+    learning_batch_size: int = Field(default=20, ge=1, le=200)
+    learning_poll_seconds: float = Field(default=5, ge=0.5, le=60)
+    learning_idle_max_seconds: float = Field(default=60, ge=5, le=300)
+    learning_positive_rate: float = Field(default=0.05, ge=0, le=0.20)
+    learning_negative_rate: float = Field(default=0.02, ge=0, le=0.20)
+    learning_base_anchor: float = Field(default=0.05, ge=0, le=0.20)
+    learning_repeated_ignore_threshold: int = Field(default=3, ge=2, le=20)
+    learning_max_adaptive_contribution: float = Field(default=0.20, ge=0, le=0.20)
     rerank_threshold: float = Field(default=0.75, ge=0, le=1)
     max_routing_recipients: int = Field(default=5, ge=1, le=20)
     redis_url: SecretStr | None = None
@@ -111,7 +122,7 @@ class Settings(BaseSettings):
 
     @field_validator(
         "app_database_url", "worker_database_url", "delivery_database_url",
-        "agent_runtime_database_url", "moderator_database_url",
+        "agent_runtime_database_url", "moderator_database_url", "learning_database_url",
     )
     @classmethod
     def validate_restricted_database_url(cls, value: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
@@ -123,6 +134,7 @@ class Settings(BaseSettings):
             "delivery_database_url": "agent_network_delivery",
             "agent_runtime_database_url": "agent_network_agent",
             "moderator_database_url": "agent_network_moderator",
+            "learning_database_url": "agent_network_learning",
         }
         url = urlsplit(value.get_secret_value())
         options = parse_qs(url.query, keep_blank_values=True)
@@ -143,8 +155,10 @@ class Settings(BaseSettings):
             or self.worker_retry_max_seconds < self.worker_retry_base_seconds
             or self.delivery_idle_max_seconds < self.delivery_poll_seconds
             or self.delivery_retry_max_seconds < self.delivery_retry_base_seconds
+            or self.learning_idle_max_seconds < self.learning_poll_seconds
         ):
             raise ValueError("Worker polling and retry caps must be at least their base intervals")
+
         if self.simulation_mode and (self.app_env == "production" or not self.simulation_agent_ids):
             raise ValueError("Simulation mode requires a non-production environment and an explicit agent allowlist")
         return self

@@ -19,12 +19,14 @@ WORKER_ROLE = "agent_network_worker"
 DELIVERY_ROLE = "agent_network_delivery"
 AGENT_ROLE = "agent_network_agent"
 MODERATOR_ROLE = "agent_network_moderator"
+LEARNING_ROLE = "agent_network_learning"
 ROLE_SETTINGS = {
     APP_ROLE: "APP_DATABASE_URL",
     WORKER_ROLE: "WORKER_DATABASE_URL",
     DELIVERY_ROLE: "DELIVERY_DATABASE_URL",
     AGENT_ROLE: "AGENT_RUNTIME_DATABASE_URL",
     MODERATOR_ROLE: "MODERATOR_DATABASE_URL",
+    LEARNING_ROLE: "LEARNING_DATABASE_URL",
 }
 
 
@@ -124,6 +126,7 @@ def main() -> int:
     roles.add_argument("--delivery", action="store_const", const=DELIVERY_ROLE, dest="role")
     roles.add_argument("--agent", action="store_const", const=AGENT_ROLE, dest="role")
     roles.add_argument("--moderator", action="store_const", const=MODERATOR_ROLE, dest="role")
+    roles.add_argument("--learning", action="store_const", const=LEARNING_ROLE, dest="role")
     args = parser.parse_args()
     try:
         role = args.role or APP_ROLE
