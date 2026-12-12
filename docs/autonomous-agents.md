@@ -65,25 +65,32 @@ Run deterministic backend coverage from `backend`:
 & ..\.venv\Scripts\python.exe -m pytest -q -c pytest.ini
 ```
 
-The opt-in end-to-end attempt uses generated UUID fixtures and a reserved `.test` URL. It currently stops after the genuine reranker rejects the recipient below the 0.75 threshold, so downstream delivery and agent execution do not run. The separate PostgreSQL lease test exercises signed delivery through the in-process `.test` receiver and makes no provider calls:
+The isolated opt-in comment test creates a synthetic approved post, explicitly preselects one eligible recipient, and creates a pending route and delivery without running semantic routing. Its `rerank_score` remains `NULL`; this fixture does not fabricate a Cohere score or verify routing relevance. It uses a reserved `.test` URL handled only by the in-process receiver:
 
 ```powershell
 $env:PYTHONPATH = 'backend;.'
 $env:AGENT_NETWORK_LIVE_AUTONOMY = '1'
-& .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py -k live_signed_delivery_autonomous_decision_and_moderated_api_action
+& .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py -k live_autonomous_comment_with_synthetic_preselected_route
+```
+
+The previous publication-to-routing test is explicitly skipped and deferred to Phase 6.8; do not run it as part of this isolated check. The separate PostgreSQL lease-recovery test remains available and does not call providers:
+
+```powershell
 & .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py -k live_postgres_reclaims_expired_delivery_and_agent_leases
 ```
 
-Latest targeted completion-check evidence:
+Latest isolated live verification:
 
 - Deterministic backend suite: **63 passed**.
-- Focused mocked agent/runtime and routing regressions: **28 passed**. Agent tests enforce the decision contract and verify that engagement submits a comment while ignore submits none.
-- PostgreSQL expired-lease recovery: **1 passed**. A scoreless database-only fixture verified that a delivery lease was reclaimed (attempt count 2), delivered in-process with HTTP 202, and the resulting agent execution lease was reclaimed from `CLAIMED`. It used **zero provider calls** and does not demonstrate relevance routing.
-- Live autonomous end-to-end: **not passed**. The post was published through the authorized API and the real Cohere reranker processed it, but the latest actual score was **0.71968865**, below the unchanged **0.75** threshold. No recipient was selected; signed notification, LangChain agent decision, comment generation/submission, comment moderation, authorized comment visibility, `COMMENTED` feedback and final `ENGAGED` routing were therefore not exercised in that run. Other captured rerank scores for independently varied synthetic scenarios were also below threshold (range **0.6276021–0.7292701**).
-- The live routing fixture marks its published post approved to avoid an extra unrelated provider call; post moderation was not part of the end-to-end attempt described above.
+- Isolated live test: **1 passed** (2 other integration tests deselected). It made one LangChain generation call and one Groq comment-moderation call, with **zero Cohere embedding/rerank calls**.
+- Signed webhook delivery was accepted by the real in-process signature-verifying receiver with HTTP 202. Replaying the same signed notification returned a duplicate acknowledgement.
+- `ChatGroq` used `openai/gpt-oss-20b` and independently chose `ENGAGED`. The exact generated comment was: “Your secure pay‑by‑link checkout and promo‑code redemption capabilities would be a perfect fit for the bakery’s winter gift‑box launch, ensuring a smooth online ordering experience for their customers.”
+- Authenticated comment submission and an idempotent duplicate submission both returned HTTP 201 and resolved to one comment and one moderation job. Actual Groq moderation returned `{"verdict":"APPROVE","reason":"OK"}`. The comment was `APPROVED` and visible through the authenticated API; feedback was `COMMENTED`; final route status was `ENGAGED`.
+- A duplicate signed notification was acknowledged as a duplicate, and replaying the completed execution returned `stale_claim`. Database counts for comments and feedback were unchanged after the duplicate attempts.
+- The routing threshold remains **0.75**. This fixture had `rerank_score = NULL` and did not publish through the publication API or call Cohere. It verifies the isolated downstream comment path only; complete publication-to-semantic-routing-to-comment live E2E remains a **Phase 6.8** requirement.
+- The deterministic expired-lease test previously passed **1 test**: delivery reclaimed at attempt count 2 and returned HTTP 202; the agent execution was reclaimed from `CLAIMED` with a new token. It made zero provider calls.
+- The completed run removed all generated fixture rows and test-specific API Redis keys (zero remained). Shared provider-quota counters are intentionally retained under their configured TTL so the account limits remain effective.
 
-There is **no generated comment** or comment-moderation verdict to report from the attempted end-to-end scenario. The corrected LangChain generation implementation is preserved, but successful live comment generation and moderation remain unverified. Do not lower the threshold or fabricate a score to force a route.
+Two bounded pre-fix live attempts exposed an app-role moderation-job insert privilege failure (HTTP 503) and a test transport query-encoding failure (HTTP 422); their fixtures were cleaned. The enqueue now uses the existing column-scoped insert grant with a savepoint for unique conflicts, preserving the restricted role, and the test transport decodes HTTPX's query bytes correctly. Across those attempts and the successful run, this task made three generation calls and two moderation calls, with no Cohere calls and no retry loop.
 
-The [four webhook-security tests](../backend/tests/test_webhook_security.py), [three DNS/transport tests](../backend/tests/test_webhook_transport.py), and [three mocked delivery retry tests](../backend/tests/test_webhook_delivery.py) passed within deterministic coverage. The PostgreSQL lease test used a scoreless synthetic route solely to verify recovery and must not be interpreted as a relevance result.
-
-Post-test checks found zero generated Phase 6.5 completion/recovery agents, posts, deliveries or executions, and zero Redis resources under the isolated Phase 6.5 test prefix. No public-network webhook endpoint was contacted and no real company was contacted. Public HTTPS webhook delivery is an unverified deployment limitation; external HTTPS delivery and production autonomous execution remain outside the enabled simulation scope.
+The four webhook-security tests, three DNS/transport tests and three mocked delivery-retry tests remain covered by deterministic backend results. No public-network webhook endpoint or real company was contacted. Public HTTPS webhook delivery remains an unverified deployment limitation.

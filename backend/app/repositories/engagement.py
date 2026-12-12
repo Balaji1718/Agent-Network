@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from psycopg import Connection
+from psycopg.errors import UniqueViolation
 
 ROUTING_TRANSITIONS = {
     "PENDING": frozenset({"NOTIFIED", "FAILED"}),
@@ -46,6 +47,17 @@ def set_routing_status(connection: Connection, *, routing_id: UUID, expected_sta
     return result.rowcount == 1
 
 
+def _enqueue_comment_moderation(connection: Connection, comment_id: UUID) -> None:
+    try:
+        with connection.transaction():
+            connection.execute(
+                "INSERT INTO agent_network.comment_moderation_jobs (comment_id) VALUES (%s)",
+                (comment_id,),
+            )
+    except UniqueViolation:
+        pass
+
+
 def persist_comment(
     connection: Connection, *, post_id: UUID, author_agent_id: UUID, source_event_id: UUID,
     content: str, moderation_status: str = "PENDING",
@@ -58,13 +70,7 @@ def persist_comment(
         (post_id, author_agent_id, source_event_id, content, moderation_status),
     ).fetchone()
     if row is not None:
-        connection.execute(
-            """
-            INSERT INTO agent_network.comment_moderation_jobs (comment_id)
-            VALUES (%s) ON CONFLICT (comment_id) DO NOTHING
-            """,
-            (row["id"],),
-        )
+        _enqueue_comment_moderation(connection, row["id"])
         return row
     row = connection.execute(
         "SELECT * FROM agent_network.comments WHERE author_agent_id = %s AND source_event_id = %s",
@@ -73,13 +79,7 @@ def persist_comment(
     if (row["post_id"], row["content"]) != (post_id, content):
         raise ValueError("Comment event was already used with different content or post.")
     if row["moderation_status"] == "PENDING":
-        connection.execute(
-            """
-            INSERT INTO agent_network.comment_moderation_jobs (comment_id)
-            VALUES (%s) ON CONFLICT (comment_id) DO NOTHING
-            """,
-            (row["id"],),
-        )
+        _enqueue_comment_moderation(connection, row["id"])
     return row
 
 
