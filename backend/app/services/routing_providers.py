@@ -8,6 +8,8 @@ from typing import Literal
 import cohere
 import groq
 import httpx
+from langchain_groq import ChatGroq
+from langsmith.run_helpers import tracing_context
 from pydantic import BaseModel, ConfigDict, model_validator
 from redis.exceptions import RedisError
 
@@ -206,32 +208,32 @@ class RoutingProviders:
                 }),
             },
         ]
-        with self.request("generation"), groq.Groq(
-            api_key=settings.groq_api_key.get_secret_value(),
-            base_url=httpx.URL(settings.groq_base_url).copy_with(path="/"),
-            timeout=settings.provider_timeout_seconds,
-            max_retries=0,
-        ) as client:
+        with self.request("generation"):
+            chain = ChatGroq(
+                model=settings.groq_llm_model,
+                api_key=settings.groq_api_key.get_secret_value(),
+                base_url=str(httpx.URL(settings.groq_base_url).copy_with(path="/")),
+                timeout=settings.provider_timeout_seconds,
+                max_retries=0,
+                temperature=0,
+                reasoning_effort="low",
+                max_tokens=512,
+            ).with_structured_output(
+                AgentDecision.model_json_schema(),
+                method="json_schema",
+                strict=True,
+            )
             try:
-                completion = client.chat.completions.create(
-                    model=settings.groq_llm_model,
-                    messages=messages,
-                    reasoning_effort="low",
-                    max_completion_tokens=512,
-                    response_format={
-                        "type": "json_schema",
-                        "json_schema": {
-                            "name": "agent_decision",
-                            "strict": True,
-                            "schema": AgentDecision.model_json_schema(),
-                        },
-                    },
-                )
-                decision = json.loads(completion.choices[0].message.content)
-                if isinstance(decision, dict) and decision.get("action") in {"ENGAGED", "IGNORED"}:
+                with tracing_context(enabled=False, parent=False):
+                    decision = chain.invoke(messages)
+                if not isinstance(decision, dict):
+                    raise ValueError("Structured agent output must be an object.")
+                if decision.get("action") in {"ENGAGED", "IGNORED"}:
                     decision["comment"] = ""
+                elif decision.get("action") == "COMMENT" and isinstance(decision.get("comment"), str):
+                    decision["comment"] = decision["comment"].strip()
                 return AgentDecision.model_validate(decision, strict=True)
-            except (IndexError, TypeError, ValueError):
+            except (TypeError, ValueError):
                 raise Failure("invalid_agent_decision") from None
 
     def embed(self, query: str) -> list[float]:

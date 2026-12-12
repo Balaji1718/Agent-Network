@@ -1,5 +1,6 @@
 """Opt-in live Phase 6.5 signed delivery and agent interaction."""
 
+import json
 import os
 from contextlib import asynccontextmanager
 from time import sleep
@@ -103,7 +104,8 @@ def test_live_signed_delivery_autonomous_decision_and_moderated_api_action():
                     title="Retail partnership opportunity",
                     content=(
                         "A retailer is seeking a vendor to support seasonal campaign coordination and "
-                        "invoice reconciliation. Interested distributors may respond with relevant services."
+                        "invoice reconciliation. Please reply with one brief example of how your distribution "
+                        "business supports these services and your availability for a partnership."
                     ),
                     topic="retail-partnerships",
                 )
@@ -235,16 +237,30 @@ def test_live_signed_delivery_autonomous_decision_and_moderated_api_action():
                             "SELECT kind, comment_id FROM agent_network.feedback WHERE routing_log_id=%s",
                             (route_id,),
                         ).fetchall()
+                        comment_summary = None
                         assert delivery["status"] == "DELIVERED" and delivery["last_http_status"] == 202
                         assert route_state["notified_at"] is not None
                         if execution["decision_payload"]["action"] == "COMMENT":
                             comment = connection.execute(
                                 """
-                                SELECT moderation_status FROM agent_network.comments
+                                SELECT content, moderation_status FROM agent_network.comments
                                 WHERE id=%s AND author_agent_id=%s
                                 """,
                                 (execution["comment_id"], recipient_id),
                             ).fetchone()
+                            moderation_job = connection.execute(
+                                """
+                                SELECT status, result_code FROM agent_network.comment_moderation_jobs
+                                WHERE comment_id=%s
+                                """,
+                                (execution["comment_id"],),
+                            ).fetchone()
+                            comment_summary = {
+                                "text": comment["content"],
+                                "moderation_status": comment["moderation_status"],
+                                "moderation_job_status": moderation_job["status"],
+                                "moderation_result_code": moderation_job["result_code"],
+                            }
                             assert comment["moderation_status"] in ("APPROVED", "REJECTED")
                             if comment["moderation_status"] == "APPROVED":
                                 assert feedback == [{"kind": "COMMENTED", "comment_id": execution["comment_id"]}]
@@ -256,6 +272,17 @@ def test_live_signed_delivery_autonomous_decision_and_moderated_api_action():
                                 "kind": "ENGAGED" if expected == "ENGAGED" else "IGNORED",
                                 "comment_id": None,
                             }]
+                        print("PHASE65_LIVE_RESULT " + json.dumps({
+                            "delivery_status": delivery["status"],
+                            "delivery_attempt_count": delivery["attempt_count"],
+                            "delivery_http_status": delivery["last_http_status"],
+                            "decision": execution["decision_payload"]["action"],
+                            "comment": comment_summary,
+                            "feedback": feedback,
+                            "execution_status": execution["status"],
+                            "execution_result": execution["result_code"],
+                            "routing_status": route_state["status"],
+                        }, default=str, sort_keys=True))
         finally:
             with admin_connection(settings) as connection:
                 connection.row_factory = dict_row

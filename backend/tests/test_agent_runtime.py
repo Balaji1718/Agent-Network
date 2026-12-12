@@ -1,5 +1,5 @@
 import json
-from types import SimpleNamespace
+from contextlib import contextmanager
 from uuid import uuid4
 
 import httpx
@@ -94,7 +94,7 @@ def test_simulation_token_loader_requires_allowlist_and_private_file(monkeypatch
         load_simulation_token(agent_id, settings)
 
 
-def test_agent_decision_uses_strict_structured_output(monkeypatch):
+def test_agent_decision_uses_langchain_strict_structured_output_and_disables_tracing(monkeypatch):
     settings = Settings(
         _env_file=None,
         groq_api_key="synthetic-groq-key",
@@ -104,26 +104,31 @@ def test_agent_decision_uses_strict_structured_output(monkeypatch):
     calls = {}
 
     class FakeCompletions:
-        def create(self, **kwargs):
-            calls["request"] = kwargs
-            message = SimpleNamespace(content='{"action":"ENGAGED","comment":"unused"}')
-            return SimpleNamespace(choices=[SimpleNamespace(message=message)])
-
-    class FakeChat:
-        completions = FakeCompletions()
-
-    class FakeGroq:
-        def __init__(self, **kwargs):
-            calls["client_options"] = kwargs
-            self.chat = FakeChat()
-
-        def __enter__(self):
+        def with_structured_output(self, schema, *, method, strict):
+            calls["schema"] = schema
+            calls["method"] = method
+            calls["strict"] = strict
             return self
 
-        def __exit__(self, *_args):
-            return None
+        def invoke(self, messages):
+            calls["messages"] = messages
+            return {"action": "ENGAGED", "comment": "unused"}
 
-    monkeypatch.setattr(routing_providers.groq, "Groq", FakeGroq)
+    class FakeChatGroq:
+        def __init__(self, **kwargs):
+            calls["client_options"] = kwargs
+            self.chain = FakeCompletions()
+
+        def with_structured_output(self, schema, *, method, strict):
+            return self.chain.with_structured_output(schema, method=method, strict=strict)
+
+    @contextmanager
+    def tracing_context(**kwargs):
+        calls["tracing"] = kwargs
+        yield
+
+    monkeypatch.setattr(routing_providers, "ChatGroq", FakeChatGroq)
+    monkeypatch.setattr(routing_providers, "tracing_context", tracing_context)
     limiter = type("Limiter", (), {"consume": lambda *_args, **_kwargs: 0})()
     providers = RoutingProviders(settings, limiter)
 
@@ -133,11 +138,11 @@ def test_agent_decision_uses_strict_structured_output(monkeypatch):
     )
 
     assert result == AgentDecision(action="ENGAGED", comment="")
-    request = calls["request"]
-    response_format = request["response_format"]
-    assert response_format["type"] == "json_schema"
-    assert response_format["json_schema"]["strict"] is True
-    assert request["model"] == settings.groq_llm_model
+    assert calls["method"] == "json_schema" and calls["strict"] is True
+    assert calls["schema"] == AgentDecision.model_json_schema()
+    assert calls["tracing"] == {"enabled": False, "parent": False}
+    assert calls["client_options"]["model"] == settings.groq_llm_model
+    assert calls["client_options"]["base_url"] == "https://api.groq.com/"
     assert calls["client_options"]["max_retries"] == 0
-    assert "hook" not in json.dumps(request["messages"]).lower()
+    assert "hook" not in json.dumps(calls["messages"]).lower()
     assert providers.calls["generation"] == 1

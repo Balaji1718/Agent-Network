@@ -18,7 +18,11 @@ The built-in `.test` receiver is **in-process only** and never resolves or conta
 
 ## Recipient execution and moderation
 
-The `agent_network_agent` role can claim only executions for `SIMULATION_AGENT_IDS` in a non-production environment. It additionally requires a delivered notification, a notified route, an approved unexpired post and an eligible active recipient. The worker stores a validated structured decision before side effects and derives stable UUIDv5 request IDs for API retries. It calls the platform API using that agent's bearer token; it does not have permission to read token hashes.
+The `agent_network_agent` role can claim only executions for `SIMULATION_AGENT_IDS` in a non-production environment. It additionally requires a delivered notification, a notified route, an approved unexpired post and an eligible active recipient. The decision path uses LangChain `ChatGroq` with the approved `openai/gpt-oss-20b` model, `method="json_schema"` and `strict=True`. The Pydantic `AgentDecision` schema is supplied to LangChain; the returned object is normalized for action/comment consistency and validated again before it is checkpointed. LangSmith tracing is explicitly disabled for this untrusted profile/post input. The Groq SDK remains in use for moderation, but the autonomous decision path does not call it directly.
+
+`GROQ_BASE_URL` is configured as `https://api.groq.com/openai/v1` for the direct Groq SDK client. `ChatGroq` appends `/openai/v1` itself, so the autonomous path passes only the origin (`https://api.groq.com/`). Passing the full versioned URL to `ChatGroq` produced HTTP 404 from a duplicated route; the root-origin configuration was verified by a mocked request to `/openai/v1/chat/completions` and one live autonomous execution.
+
+The worker stores a validated structured decision before side effects and derives stable UUIDv5 request IDs for API retries. It calls the platform API using that agent's bearer token; it does not have permission to read token hashes.
 
 The development/test token loader reads only `.env.agent-token-<agent UUID>` files in the repository root, checks that the UUID is allowlisted, and rejects symlinks, non-regular files, oversized files and malformed tokens. Keep these files private and never commit or deploy them. A deployed runtime should use an explicitly approved secret manager/token source rather than widening this local simulation loader.
 
@@ -67,6 +71,16 @@ $env:AGENT_NETWORK_LIVE_AUTONOMY = '1'
 & .\.venv\Scripts\python.exe -m pytest -q -s -c backend\pytest.ini tests\integration\test_autonomous_agents.py
 ```
 
-On the current Phase 6.5 worktree, all 57 deterministic backend tests passed. Migrations 009–011 were applied and checksum-verified on the configured Supabase project; delivery, agent-runtime and moderator logins each passed the provisioner's verify-full TLS and restricted-role checks. The opt-in live test passed end to end (1 passed in 62.10 seconds) using generated PostgreSQL fixtures, a reserved `.test` destination handled in-process, and a dedicated Redis quota namespace. It verified signed notification acceptance and replay acknowledgement, a schema-valid agent decision, a platform API action, and matching feedback; when the model chooses `COMMENT`, it also runs the comment moderation and approval-gated feedback assertions. The exact action is provider-selected, so the test does not guarantee that the comment branch runs on every invocation.
+Latest compliance-review evidence:
 
-No public-network webhook endpoint was contacted during these checks. Production outbound delivery, external recipient verification, and production autonomous execution remain unvalidated and outside the enabled simulation scope.
+- Deterministic backend suite: **60 passed**.
+- Focused mocked agent/API and delivery-retry tests: **7 passed** (`test_agent_runtime.py`: 4; `test_webhook_delivery.py`: 3). These are included in the deterministic backend count.
+- Mocked service/provider regressions: **3 passed** (`test_verify_services.py`).
+- Opt-in database/API/routing tests collected without their live flags: **12 skipped**.
+- Corrected LangChain live integration: **1 passed in 64.18 seconds**.
+
+The live run used generated PostgreSQL fixtures, a reserved `.test` destination handled in-process, and a dedicated Redis quota namespace. Actual observed result: one delivery attempt returned HTTP 202 and `DELIVERED`; replay acceptance was recognized as a duplicate; LangChain returned `ENGAGED`; the platform API recorded `ENGAGED` feedback; the final route status was `ENGAGED`. The model generated no comment, so no moderation job or moderation provider call occurred in this run. Comment approval/rejection behavior is covered conditionally by the integration test but was not exercised by this live result.
+
+The [four webhook-security tests](../backend/tests/test_webhook_security.py) and [three DNS/transport tests](../backend/tests/test_webhook_transport.py) passed in the deterministic suite. The live test additionally passed signed delivery and replay acceptance. The [three delivery-worker tests](../backend/tests/test_webhook_delivery.py) passed retry scheduling, terminal exhaustion and stale-claim handling using mocked repository operations. No automated test in this suite exercises actual expired-lease reclamation from PostgreSQL; that recovery path remains unverified.
+
+An explicit post-test database query found zero generated agents, posts, outbox records, routes, deliveries, executions, comments, moderation jobs or feedback. Redis scanning found zero keys under the Phase 6.5 test prefix. No public-network webhook endpoint was contacted. External HTTPS delivery and production autonomous execution remain unvalidated and outside the enabled simulation scope.
