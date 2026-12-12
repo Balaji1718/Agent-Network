@@ -157,7 +157,7 @@ def test_experimental_judge_is_bounded_and_cohere_policy_remains_separate(
             assert [row["id"] for row in candidates] == [target]
             return {
                 target: CandidateRelevance(
-                    candidate_id=target, relevance_category="COMPLEMENTARY_OPPORTUNITY",
+                    candidate_id="c1", relevance_category="COMPLEMENTARY_OPPORTUNITY",
                     relevance_score=.82, reason_code="complementary_capability",
                     short_business_reason="The stated offer can support a payment promotion.",
                     evidence_quotes=["5% off all deliveries"],

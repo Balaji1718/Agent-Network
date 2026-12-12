@@ -1,11 +1,15 @@
+import json
+import logging
 import math
 import re
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from ..workers.events import Failure
+
+logger = logging.getLogger("agent_network.relevance_judge")
 
 RelevanceCategory = Literal[
     "DIRECT_RELEVANCE", "COMPLEMENTARY_OPPORTUNITY", "WEAK_RELEVANCE", "IRRELEVANT", "UNCERTAIN",
@@ -20,7 +24,7 @@ RELEVANCE_POLICY_VERSION = "GROQ_BUSINESS_RELEVANCE_V1"
 class CandidateRelevance(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    candidate_id: UUID
+    candidate_id: str = Field(min_length=1, max_length=40)
     relevance_category: RelevanceCategory
     relevance_score: float = Field(ge=0, le=1, allow_inf_nan=False)
     reason_code: RelevanceReasonCode
@@ -68,6 +72,59 @@ class RelevanceBatch(BaseModel):
     decisions: list[CandidateRelevance] = Field(min_length=1, max_length=10)
 
 
+def sanitize_response_evidence(value: object, *, limit: int = 200) -> str:
+    if not isinstance(value, str):
+        return ""
+    cleaned = re.sub(r"https?://\S+", "[link omitted]", value)
+    cleaned = re.sub(r"[\x00-\x1f\x7f]+", " ", cleaned)
+    return " ".join(cleaned.split())[:limit]
+
+
+def normalize_quote_text(value: str) -> str:
+    normalized = re.sub(r"[\u2010-\u2014\u2212]", "-", value)
+    return " ".join(normalized.split())
+
+
+def log_relevance_diagnostic(
+    *,
+    validation_stage: str,
+    field: str | None = None,
+    error_type: str | None = None,
+    finish_reason: str | None = None,
+    response_evidence: str = "",
+) -> None:
+    logger.warning(
+        json.dumps(
+            {
+                "event": "relevance_judgment_invalid",
+                "validation_stage": validation_stage,
+                "field": field,
+                "error_type": error_type,
+                "finish_reason": finish_reason,
+                "bounded_response_evidence": sanitize_response_evidence(response_evidence),
+            },
+            sort_keys=True,
+        )
+    )
+
+
+def classify_validation_error(error: BaseException) -> tuple[str, str | None, str]:
+    if isinstance(error, ValidationError):
+        errors = error.errors()
+        first = errors[0] if errors else {}
+        loc = ".".join(str(part) for part in first.get("loc", ())) or None
+        err_type = str(first.get("type", "ValidationError"))
+        if loc and ("relevance_score" in loc or "relevance_category" in loc or "reason_code" in loc):
+            return "score_category_consistency", loc, err_type
+        if loc and "evidence_quotes" in loc:
+            return "evidence_quotation_validation", loc, err_type
+        return "pydantic_schema_validation", loc, err_type
+    cause = getattr(error, "__cause__", None)
+    if isinstance(cause, ValidationError):
+        return classify_validation_error(cause)
+    return "structured_output_parse", None, type(error).__name__
+
+
 def validate_relevance_batch(
     batch: RelevanceBatch,
     expected_ids: list[UUID],
@@ -75,26 +132,70 @@ def validate_relevance_batch(
     post_texts: tuple[str, ...],
     publisher_texts: tuple[str, ...],
     candidate_texts: dict[UUID, tuple[str, ...]],
+    candidate_id_map: dict[str, UUID] | None = None,
+    finish_reason: str | None = None,
+    response_evidence: str = "",
 ) -> dict[UUID, CandidateRelevance]:
-    by_id = {}
+    id_map = candidate_id_map if candidate_id_map is not None else {str(uid): uid for uid in expected_ids}
+    by_id: dict[UUID, CandidateRelevance] = {}
     for decision in batch.decisions:
-        candidate_id = decision.candidate_id
-        if candidate_id not in candidate_texts or candidate_id in by_id:
+        raw_id = decision.candidate_id
+        candidate_id = id_map.get(raw_id)
+        if candidate_id is None or candidate_id not in candidate_texts or candidate_id in by_id:
+            log_relevance_diagnostic(
+                validation_stage="candidate_identity_validation",
+                field="candidate_id",
+                error_type="unknown_or_duplicate_candidate_id",
+                finish_reason=finish_reason,
+                response_evidence=response_evidence,
+            )
             raise Failure("invalid_relevance_judgment", permanent=True)
-        allowed_evidence = (*post_texts, *publisher_texts, *candidate_texts[candidate_id])
+        allowed_evidence = tuple(
+            normalize_quote_text(source)
+            for source in (*post_texts, *publisher_texts, *candidate_texts[candidate_id])
+        )
         if any(
-            not quote.strip() or not any(quote in source for source in allowed_evidence)
+            not normalize_quote_text(quote)
+            or not any(normalize_quote_text(quote) in source for source in allowed_evidence)
             for quote in decision.evidence_quotes
         ):
+            log_relevance_diagnostic(
+                validation_stage="evidence_quotation_validation",
+                field="evidence_quotes",
+                error_type="unsupported_evidence_quote",
+                finish_reason=finish_reason,
+                response_evidence=response_evidence,
+            )
             raise Failure("invalid_relevance_judgment", permanent=True)
         if decision.relevance_category in POSITIVE_CATEGORIES and (
             decision.reason_code not in {"direct_capability", "complementary_capability"}
         ):
+            log_relevance_diagnostic(
+                validation_stage="score_category_consistency",
+                field="reason_code",
+                error_type="positive_category_reason_mismatch",
+                finish_reason=finish_reason,
+                response_evidence=response_evidence,
+            )
             raise Failure("invalid_relevance_judgment", permanent=True)
         by_id[candidate_id] = decision
     if set(by_id) != set(expected_ids) or len(expected_ids) != len(set(expected_ids)):
+        log_relevance_diagnostic(
+            validation_stage="candidate_completeness_validation",
+            field="decisions",
+            error_type="candidate_set_mismatch",
+            finish_reason=finish_reason,
+            response_evidence=response_evidence,
+        )
         raise Failure("invalid_relevance_judgment", permanent=True)
     if any(not math.isfinite(item.relevance_score) for item in by_id.values()):
+        log_relevance_diagnostic(
+            validation_stage="score_category_consistency",
+            field="relevance_score",
+            error_type="non_finite_score",
+            finish_reason=finish_reason,
+            response_evidence=response_evidence,
+        )
         raise Failure("invalid_relevance_judgment", permanent=True)
     return by_id
 
