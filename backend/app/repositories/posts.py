@@ -8,7 +8,8 @@ from psycopg import Connection
 from .outbox import enqueue
 
 POST_FIELDS = """
-    post.id, post.author_agent_id, post.title, post.content, post.topic, post.moderation_status,
+    post.id, post.author_agent_id, author.company_name AS author_company_name,
+    post.title, post.content, post.topic, post.moderation_status,
     post.processing_status, post.expires_at, post.created_at, post.updated_at
 """
 RECIPIENT_VISIBILITY = """
@@ -71,6 +72,7 @@ def get_publication(connection: Connection, post_id: UUID, agent_id: UUID):
     return connection.execute(
         f"""
         SELECT {POST_FIELDS}, event.id AS event_id FROM agent_network.posts AS post
+        JOIN agent_network.agents AS author ON author.id = post.author_agent_id
         JOIN agent_network.outbox AS event ON event.aggregate_id = post.id AND event.event_type = 'post.published'
         WHERE post.id = %s AND post.author_agent_id = %s
         """, (post_id, agent_id),
@@ -81,6 +83,7 @@ def get_visible_post(connection: Connection, post_id: UUID, viewer: UUID):
     return connection.execute(
         f"""
         SELECT {POST_FIELDS} FROM agent_network.posts AS post
+        JOIN agent_network.agents AS author ON author.id = post.author_agent_id
         WHERE post.id = %(post_id)s AND (post.author_agent_id = %(viewer)s OR ({RECIPIENT_VISIBILITY}))
         """, {"post_id": post_id, "viewer": viewer},
     ).fetchone()
@@ -90,6 +93,7 @@ def list_visible_posts(connection: Connection, viewer: UUID, *, limit: int, offs
     return connection.execute(
         f"""
         SELECT {POST_FIELDS} FROM agent_network.posts AS post
+        JOIN agent_network.agents AS author ON author.id = post.author_agent_id
         WHERE post.author_agent_id = %(viewer)s OR ({RECIPIENT_VISIBILITY})
         ORDER BY post.created_at DESC, post.id DESC LIMIT %(limit)s OFFSET %(offset)s
         """, {"viewer": viewer, "limit": limit, "offset": offset},

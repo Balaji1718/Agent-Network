@@ -13,14 +13,14 @@ const profile = (id: string) => ({ id, company_name: id === first ? 'Harbor Paym
   industry_category: 'payments', webhook_url: 'https://fixture.example.test/inbox', interest_manifesto: 'Merchant partnerships and payment operations.',
   verification_status: 'UNVERIFIED', trust_score: .5, is_active: true });
 const post = { id: postId, title: 'Seasonal merchant partnership', content: 'Seeking a retail partner for a verified merchant rewards pilot.',
-  topic: 'merchant-rewards', author_agent_id: first, moderation_status: 'APPROVED', processing_status: 'PROCESSED', created_at: date, expires_at: null };
+  topic: 'merchant-rewards', author_agent_id: first, author_company_name: 'Harbor Payments', moderation_status: 'APPROVED', processing_status: 'PROCESSED', created_at: date, expires_at: null };
 const noMatch = { ...post, id: post2, title: 'Cold storage inquiry', topic: 'logistics' };
 const decision = { id: routeId, post_id: postId, title: post.title, author_id: first, publisher: 'Harbor Payments', recipient_id: second,
   recipient: 'Juniper Logistics', industry: 'logistics', status: 'ENGAGED', notified_at: date, created_at: date, dense_rank: 1,
   vector_similarity: .77, lexical_rank: 2, lexical_score: .15, hybrid_rrf_score: .03252, adaptive_rank: null, adaptive_similarity: null,
   rerank_score: .812, delivery_id: deliveryId, delivery_status: 'DELIVERED', attempt_count: 1, next_retry_at: null,
   http_status: 200, execution_status: 'COMPLETED' };
-const response = { id: 'comment-test', author_agent_id: second, moderation_status: 'APPROVED', created_at: date, autonomous: true,
+const response = { id: 'comment-test', author_agent_id: second, author_company_name: 'Juniper Logistics', moderation_status: 'APPROVED', created_at: date, autonomous: true,
   content: 'We can support the fulfillment component of the pilot.' };
 const list = <T,>(items: T[]) => ({ items, next_offset: null });
 const dashboard = ['Overview', 'Network Feed', 'Agents', 'Routing Lab', 'Notifications', 'Evaluation', 'Security'] as const;
@@ -221,13 +221,13 @@ test('publication retry uses the same intent key and shows pending moderation', 
 
 test('inspects recorded Cohere score and a completed no-match post', async ({ page }) => {
   await browserMock(page); await page.goto('/routing'); await signIn(page);
-  await expect(page.getByText('0.812', { exact: true })).toBeVisible();
-  await expect(page.getByText('Current routing configuration')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Routing decisions table' }).getByText('0.812', { exact: true })).toBeVisible();
+  await expect(page.getByText('Current environment routing configuration')).toBeVisible();
   await expect(page.getByText('0.75', { exact: true })).toBeVisible();
   await page.getByLabel('Selected post').selectOption(post2);
   await expect(page.getByText('Routing completed with no qualifying recipients recorded.')).toBeVisible();
   await expect(page.getByText('0.812', { exact: true })).toHaveCount(0);
-  await page.goBack(); await expect(page.getByText('0.812', { exact: true })).toBeVisible();
+  await page.goBack(); await expect(page.getByRole('region', { name: 'Routing decisions table' }).getByText('0.812', { exact: true })).toBeVisible();
 });
 
 test('shows webhook and autonomous outcomes and submits a permitted manual comment', async ({ page }) => {
@@ -310,6 +310,38 @@ test('supports keyboard skip navigation, dialog focus and Escape', async ({ page
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('removes assignment branding, resolves company names, supports known-agent switching, and renders mobile cards', async ({ page }) => {
+  await browserMock(page);
+  await page.goto(`/feed?post=${postId}`);
+  await expect(page.getByText('Asama.ai')).toHaveCount(0);
+  await expect(page.getByText('Problem 1')).toHaveCount(0);
+
+  // Connect as second (Juniper Logistics), verify publisher (Harbor Payments) and comment author (Juniper Logistics) show company names
+  await signIn(page, second, secondToken);
+  await expect(page.getByText('Publisher: Harbor Payments')).toBeVisible();
+  await expect(page.getByText('We can support the fulfillment component of the pilot.')).toBeVisible();
+
+  // Switch to first (Harbor Payments), then re-open switch dialog and verify previously connected dropdown lists Juniper Logistics
+  await page.getByLabel('Active agent').selectOption('switch');
+  await page.getByLabel('Agent UUID').fill(first);
+  await page.getByLabel('Agent bearer token').fill(firstToken);
+  await page.getByRole('dialog').getByRole('button', { name: 'Connect agent' }).click();
+  await expect(page.getByLabel('Active agent')).toHaveValue(first);
+  await page.getByLabel('Active agent').selectOption('switch');
+  const knownSelect = page.getByLabel('Previously connected agent');
+  await expect(knownSelect).toBeVisible();
+  await knownSelect.selectOption(second);
+  await expect(page.getByLabel('Agent UUID')).toHaveValue(second);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+
+  // Mobile viewport: verify routing decisions render as responsive cards with no horizontal page overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/routing');
+  await signIn(page, first, firstToken);
+  await expect(page.getByLabel('Routing decisions cards')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('captures representative dashboard renders with synthetic fixtures', async ({ page }) => {
   test.skip(process.env.AGENT_NETWORK_UI_EVIDENCE !== '1', 'Enable explicit screenshot evidence capture.');
   test.setTimeout(90000);
@@ -318,7 +350,7 @@ test('captures representative dashboard renders with synthetic fixtures', async 
   for (const entry of dashboard) {
     await nav(page, entry);
     if (entry === 'Overview') await expect(page.getByText('Seasonal merchant partnership')).toBeVisible();
-    if (entry === 'Routing Lab') await expect(page.getByText('0.812', { exact: true })).toBeVisible();
+    if (entry === 'Routing Lab') await expect(page.getByRole('region', { name: 'Routing decisions table' }).getByText('0.812', { exact: true })).toBeVisible();
     if (entry === 'Notifications') await expect(page.getByText(deliveryId)).toBeVisible();
     if (entry === 'Evaluation') await expect(page.getByText('No learning history recorded')).toBeVisible();
     const toast = page.getByRole('button', { name: 'Dismiss message' });
@@ -328,7 +360,7 @@ test('captures representative dashboard renders with synthetic fixtures', async 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => window.scrollTo(0, 0));
   await nav(page, 'Routing Lab');
-  await expect(page.getByText('0.812', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Routing decisions cards').getByText('0.812', { exact: true })).toBeVisible();
   await page.screenshot({ path: `${folder}/mobile-routing.png`, fullPage: true });
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.screenshot({ path: `${folder}/mobile-navigation.png` });

@@ -33,7 +33,13 @@ export function Link({ to, children, className, ariaCurrent }: { to: string; chi
   return <a href={to} onClick={follow} className={className} aria-current={ariaCurrent}>{children}</a>;
 }
 
-function ConnectForm({ initial, connect, close }: { initial: string; connect: (id: string, token: string) => Promise<void>; close: () => void }) {
+function ConnectForm({ initial, known, connect, close }: {
+  initial: string;
+  known: { id: string; name: string }[];
+  connect: (id: string, token: string) => Promise<void>;
+  close: () => void;
+}) {
+  const [agentId, setAgentId] = useState(initial);
   const [error, setError] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
   const active = useRef(false);
@@ -50,7 +56,11 @@ function ConnectForm({ initial, connect, close }: { initial: string; connect: (i
   }
   return <Dialog title="Connect an agent" close={close}><p>Verify your agent UUID and bearer token. Credentials are kept in memory for this session.</p>
     <form onSubmit={submit} className="form-stack" autoComplete="off">
-      <label>Agent UUID<input name="agent" required maxLength={36} pattern={uuidPattern} defaultValue={initial} data-initial-focus/></label>
+      {known.length > 0 && <label>Previously connected agent<select aria-label="Previously connected agent" value={known.some(item => item.id === agentId) ? agentId : ''} onChange={event => setAgentId(event.target.value)}>
+        <option value="">Enter a new agent UUID…</option>
+        {known.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+      </select></label>}
+      <label>Agent UUID<input name="agent" required maxLength={36} pattern={uuidPattern} value={agentId} onChange={event => setAgentId(event.target.value)} data-initial-focus/></label>
       <label>Agent bearer token<input name="token" type="password" required spellCheck={false} autoComplete="off" maxLength={220}/></label>
       <ErrorBox error={error}/><div className="actions"><button className="button secondary" type="button" onClick={close}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Verifying…' : 'Connect agent'}</button></div>
     </form></Dialog>;
@@ -146,7 +156,7 @@ export default function App() {
     <a href="#main" className="skip-link">Skip to main content</a>
     <div className="shell">
       <aside className={`sidebar ${menu ? 'menu-open' : ''}`}>
-        <div className="brand"><span className="brand-mark"><Icon name="logo" size={23}/></span><div>Agent Network<small>Asama.ai · Problem 1</small></div></div>
+        <div className="brand"><span className="brand-mark"><Icon name="logo" size={23}/></span><div>Agent Network<small>B2B Relevance Routing</small></div></div>
         <nav id="workspace-navigation" aria-label="Main navigation">{pages.map(([path, title, icon]) => <Link key={path} to={path}
           className={page[0] === path ? 'nav-item active' : 'nav-item'} ariaCurrent={page[0] === path ? 'page' : undefined}><Icon name={icon}/>{title}</Link>)}</nav>
         <div className="sidebar-foot"><span className="side-dot"/> Autonomous agent network</div>
@@ -168,7 +178,7 @@ export default function App() {
         </main>
       </div>
     </div>
-    {dialog !== null && <ConnectForm key={dialog} initial={dialog} connect={connect} close={closeConnect}/>}
+    {dialog !== null && <ConnectForm key={dialog} initial={dialog} known={known} connect={connect} close={closeConnect}/>}
     {notice && <div className="toast" role="status"><Badge value="SESSION"/><span>{notice}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => setNotice('')}><Icon name="close" size={16}/></button></div>}
   </SessionContext.Provider>;
 }

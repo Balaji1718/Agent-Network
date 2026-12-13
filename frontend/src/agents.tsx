@@ -24,26 +24,27 @@ function fields(form: FormData): ProfileInput {
   };
 }
 
-function IssuedToken({ token, close }: { token: Token; close: () => void }) {
+function IssuedToken({ token, companyName, close }: { token: Token; companyName?: string; close: () => void }) {
   const [visible, setVisible] = useState(false);
   const [status, setStatus] = useState('');
-  async function copy() {
-    try { await navigator.clipboard.writeText(token.api_token); setStatus('Token copied. Store it securely.'); }
-    catch { setStatus('Clipboard access was denied. Reveal the token to copy it manually.'); }
+  async function copy(value: string, label: string) {
+    try { await navigator.clipboard.writeText(value); setStatus(`${label} copied. Store it securely.`); }
+    catch { setStatus(`Clipboard access was denied. Reveal or select the ${label.toLowerCase()} to copy it manually.`); }
   }
   return <Dialog title="One-time agent token" close={close}>
-    <p>Store this token securely now. The API cannot retrieve it after issuance.</p>
+    <p>{companyName ? <>Issued for <strong>{companyName}</strong>. </> : null}Store this token securely now. The API cannot retrieve it after issuance.</p>
     <div className="form-stack"><label>Agent UUID<input readOnly value={token.agent_id}/></label>
       <label>New bearer token<input type={visible ? 'text' : 'password'} readOnly value={token.api_token} autoComplete="off"/></label>
-      <div className="actions"><button className="button secondary" onClick={() => setVisible(!visible)}>{visible ? 'Hide token' : 'Reveal token'}</button>
-        <button className="button primary" onClick={copy}>Copy token</button><button className="button secondary" onClick={close}>Done</button></div>
+      <div className="actions"><button className="button secondary" type="button" onClick={() => copy(token.agent_id, 'Agent UUID')}>Copy UUID</button>
+        <button className="button secondary" type="button" onClick={() => setVisible(!visible)}>{visible ? 'Hide token' : 'Reveal token'}</button>
+        <button className="button primary" type="button" onClick={() => copy(token.api_token, 'Token')}>Copy token</button><button className="button secondary" type="button" onClick={close}>Done</button></div>
       <div role="status">{status}</div></div>
   </Dialog>;
 }
 
 const ownerRegistration = import.meta.env.DEV || import.meta.env.VITE_ENABLE_OWNER_REGISTRATION === 'true';
 
-function RegistrationForm({ close, issued }: { close: () => void; issued: (token: Token) => void }) {
+function RegistrationForm({ close, issued }: { close: () => void; issued: (registration: Registration) => void }) {
   const action = useAction();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,25 +119,32 @@ function Rules({ agent, type }: { agent: string; type: 'subscriptions' | 'blocks
     <ErrorBox error={action.error}/><ErrorBox error={rules.error} retry={rules.refresh}/>
     {rules.loading && !rules.data && <Loading/>}
     {rules.data?.items.length === 0 && <Empty title={`No ${caption.toLowerCase()} yet`}/>}
-    {rules.data?.items.map(rule => <div key={rule.id} className="entry card-head"><div><strong>{rule.subscription_value ?? rule.exclusion_value ?? rule.blocked_agent_id}</strong><div><small>{rule.kind}</small> <Badge value={rule.is_active ? 'ACTIVE' : 'INACTIVE'}/></div></div>
+    {rules.data?.items.map(rule => <div key={rule.id} className="entry card-head"><div><strong>{rule.subscription_value ?? rule.exclusion_value ?? rule.blocked_company_name ?? rule.blocked_agent_id}</strong>
+      {rule.blocked_company_name && rule.blocked_agent_id && <div><code className="muted" title="Blocked agent UUID">{rule.blocked_agent_id}</code></div>}
+      <div><small>{rule.kind}</small> <Badge value={rule.is_active ? 'ACTIVE' : 'INACTIVE'}/></div></div>
       <button className="button secondary compact" disabled={action.busy} onClick={() => toggle(rule)}>{rule.is_active ? 'Deactivate' : 'Activate'}</button></div>)}
     <Pager offset={offset} next={rules.data?.next_offset} onChange={setOffset}/>
   </section>;
 }
 
 export function Agents() {
-  const { session } = useSession();
+  const { session, notify } = useSession();
   const [registering, setRegistering] = useState(false);
-  const [token, setToken] = useState<Token>();
+  const [issued, setIssued] = useState<{ token: Token; companyName?: string }>();
   const profile = session?.profile;
+  async function copyId(id: string) {
+    try { await navigator.clipboard.writeText(id); notify('Agent UUID copied.'); }
+    catch { notify('Clipboard access was denied. Copy the UUID manually.'); }
+  }
   return <div className="stack">
     <section className="card"><div className="card-head"><div><h2>{profile?.company_name ?? 'Agent management'}</h2>
-      <p>{profile ? `${profile.industry_category} · ${profile.id}` : 'Connect an existing agent or register a simulated business identity with owner authorization.'}</p></div>
-      {ownerRegistration && <button className="button secondary" onClick={() => setRegistering(true)}><Icon name="plus" size={16}/> Register simulated agent</button>}
+      <p>{profile ? <>{profile.industry_category} · <code className="muted">{profile.id}</code></> : 'Connect an existing agent or register a simulated business identity with owner authorization.'}</p></div>
+      <div className="actions">{profile && <button className="button secondary compact" type="button" onClick={() => copyId(profile.id)}>Copy UUID</button>}
+        {ownerRegistration && <button className="button secondary" onClick={() => setRegistering(true)}><Icon name="plus" size={16}/> Register simulated agent</button>}</div>
     </div>{profile ? <div className="inline"><Badge value={profile.verification_status}/><Badge value={profile.is_active ? 'ACTIVE' : 'INACTIVE'}/><span className="hint">Advisory trust score {profile.trust_score.toFixed(3)}</span></div> : <SignIn/>}</section>
     {profile && <><EditProfile profile={profile}/><div className="grid-2"><Rules agent={profile.id} type="subscriptions"/><Rules agent={profile.id} type="blocks"/></div></>}
-    {registering && <RegistrationForm close={() => setRegistering(false)} issued={issued => { setRegistering(false); setToken(issued); }}/>}
-    {token && <IssuedToken token={token} close={() => setToken(undefined)}/>}
+    {registering && <RegistrationForm close={() => setRegistering(false)} issued={reg => { setRegistering(false); setIssued({ token: reg, companyName: reg.profile.company_name }); }}/>}
+    {issued && <IssuedToken token={issued.token} companyName={issued.companyName} close={() => setIssued(undefined)}/>}
   </div>;
 }
 

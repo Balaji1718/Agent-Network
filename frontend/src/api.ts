@@ -9,10 +9,10 @@ export interface Registration extends Token { profile: Profile }
 export interface Page<T> { items: T[]; next_offset: number | null }
 export interface Rule {
   id: string; kind: string; is_active: boolean; subscription_value?: string;
-  blocked_agent_id?: string | null; exclusion_value?: string | null;
+  blocked_agent_id?: string | null; blocked_company_name?: string | null; exclusion_value?: string | null;
 }
 export interface Post {
-  id: string; author_agent_id: string; title: string; content: string; topic: string; created_at: string;
+  id: string; author_agent_id: string; author_company_name?: string | null; title: string; content: string; topic: string; created_at: string;
   expires_at: string | null; moderation_status: 'PENDING' | 'APPROVED' | 'REJECTED';
   processing_status: 'PENDING' | 'PROCESSING' | 'PROCESSED' | 'FAILED';
 }

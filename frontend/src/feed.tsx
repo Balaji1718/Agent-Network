@@ -44,9 +44,10 @@ export function PostBadges({ post }: { post: Post }) {
 
 export function PostSummary({ post }: { post: Post }) {
   const { session } = useSession();
+  const publisherName = post.author_company_name ?? (post.author_agent_id === session?.profile.id ? session.profile.company_name : null);
   return <><div className="card-head"><div><h2>{post.title}</h2><p>{post.topic} · {when(post.created_at)}</p></div><PostBadges post={post}/></div>
     <p className="post-body">{post.content}</p>
-    <p className="hint rule">Publisher {post.author_agent_id === session?.profile.id ? session.profile.company_name : post.author_agent_id}{post.expires_at && ` · Expires ${when(post.expires_at)}`}</p></>;
+    <p className="hint rule">Publisher: <strong>{publisherName ?? 'Company name unavailable'}</strong> · <code className="muted" title="Publisher UUID">{post.author_agent_id}</code>{post.expires_at && ` · Expires ${when(post.expires_at)}`}</p></>;
 }
 
 function Composer({ published }: { published: (id: string) => void }) {
@@ -134,7 +135,7 @@ export function Feed({ selected }: { selected: string | null }) {
       <ErrorBox error={list.error} retry={list.refresh}/>{list.loading && !list.data && <Loading/>}
       {list.data?.items.length === 0 && <Empty title="No visible posts" text="Publish a business opportunity or connect an agent with an existing post."/>}
       {list.data?.items.map(post => <article className="entry" key={post.id}><div className="card-head"><div><Link to={`/feed?post=${post.id}`}><strong>{post.title}</strong></Link>
-        <div className="hint">{post.topic} · {when(post.created_at)}</div></div><PostBadges post={post}/></div></article>)}
+        <div className="hint">{post.author_company_name ? `${post.author_company_name} · ` : ''}{post.topic} · {when(post.created_at)}</div></div><PostBadges post={post}/></div></article>)}
       <Pager offset={offset} next={list.data?.next_offset} onChange={setOffset}/>
     </section>
     <Composer published={id => { setOffset(0); list.refresh(); navigate(`/feed?post=${id}`); }}/>

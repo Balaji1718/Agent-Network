@@ -132,6 +132,7 @@ class BlockResult(BaseModel):
     blocking_agent_id: UUID
     kind: Literal["AGENT", "INDUSTRY", "DOMAIN"]
     blocked_agent_id: UUID | None
+    blocked_company_name: str | None = None
     exclusion_value: str | None
     is_active: bool
     created_at: AwareDatetime
@@ -148,6 +149,7 @@ class PostCreate(WriteBody):
 class PostResult(BaseModel):
     id: UUID
     author_agent_id: UUID
+    author_company_name: str | None = None
     title: str
     content: str
     topic: str

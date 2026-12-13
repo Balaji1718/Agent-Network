@@ -109,6 +109,13 @@ td { border-top: 1px solid #e5eaf1; }
 .wide-table { min-width: 820px; }
 .wide-table th, .wide-table td { white-space: nowrap; }
 .wide-table td.reason-cell { white-space: normal; min-width: 220px; max-width: 340px; }
+.mobile-cards { display: none; }
+.candidate-card { border: 1px solid #e3e8f0; border-radius: 8px; padding: 12px; background: #fbfcfe; display: grid; gap: 8px; }
+code.muted { font-size: .74rem; color: var(--sub); }
+@media (max-width: 720px) {
+  .desktop-only-table { display: none; }
+  .mobile-cards { display: grid; gap: 10px; }
+}
 .error-box { background: #fff0f1; border: 1px solid #f0c7cd; color: #8b2534; border-radius: 8px; padding: 10px 12px; font-size: .84rem; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .loading { display: flex; gap: 9px; align-items: center; padding: 10px 0; font-size: .85rem; color: var(--sub); }
 .skeleton { height: 10px; width: 32px; border-radius: 5px; background: #dedaed; }

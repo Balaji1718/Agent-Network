@@ -30,8 +30,8 @@ function Pipeline({ post, routing }: { post: Post; routing: Routing }) {
 
 function CandidateAssessments({ model }: { model: Routing }) {
   if (!model.assessments?.length) return null;
-  return <section className="card"><div className="card-head"><div><h2>Candidate assessments</h2><p>Publisher-authorized Cohere and Groq judge evaluations for shortlisted candidates (selected and excluded).</p></div></div>
-    <div className="scroll-table" tabIndex={0} role="region" aria-label="Candidate assessments table"><table className="wide-table">
+  return <section className="card"><div className="card-head"><div><h2>Candidate assessments</h2><p>Publisher-authorized Cohere and Groq judge evaluations for shortlisted candidates (selected and excluded, up to 50).</p></div></div>
+    <div className="scroll-table desktop-only-table" tabIndex={0} role="region" aria-label="Candidate assessments table"><table className="wide-table">
       <thead><tr><th>Rank</th><th>Candidate</th><th>Cohere score</th><th>Judge score / category</th><th>Policy</th><th>Decision</th><th>Sanitized reason</th></tr></thead>
       <tbody>{model.assessments.map(item => <tr key={item.target_agent_id}>
         <td>{item.candidate_rank}</td>
@@ -43,12 +43,19 @@ function CandidateAssessments({ model }: { model: Routing }) {
         <td className="reason-cell">{item.sanitized_reason ?? '—'}</td>
       </tr>)}</tbody>
     </table></div>
+    <div className="mobile-cards" aria-label="Candidate assessments cards">{model.assessments.map(item => <article className="candidate-card" key={item.target_agent_id}>
+      <div className="card-head"><div><strong>{item.recipient}</strong><div className="hint">Rank #{item.candidate_rank} · {item.industry}</div></div><Badge value={item.final_selected ? 'SELECTED' : 'EXCLUDED'}/></div>
+      <dl className="kv"><dt>Cohere score</dt><dd>{score(item.cohere_score)}</dd>
+        <dt>Judge score</dt><dd>{item.judge_score == null ? 'Not recorded' : `${score(item.judge_score)} (${item.judge_category})`}</dd>
+        <dt>Policy</dt><dd>{item.selection_policy} · threshold {item.applied_threshold.toFixed(2)}</dd>
+        {item.sanitized_reason && <><dt>Reason</dt><dd>{item.sanitized_reason}</dd></>}</dl>
+    </article>)}</div>
   </section>;
 }
 
 function Decisions({ model }: { model: Routing }) {
-  return <section className="card"><div className="card-head"><div><h2>Routing decisions</h2><p>{model.scope === 'author' ? 'Selected recipients for this post.' : 'Only your own recipient decision is visible.'} {!model.assessments?.length && 'Excluded candidates and rejection reasons are not available in this view.'}</p></div></div>
-    {model.items.length ? <div className="scroll-table" tabIndex={0} role="region" aria-label="Routing decisions table"><table className="wide-table">
+  return <section className="card"><div className="card-head"><div><h2>Routing decisions</h2><p>{model.scope === 'author' ? 'Selected recipients and delivery status for this post.' : 'Only your own recipient decision is visible.'} {!model.assessments?.length && 'Excluded candidates and rejection reasons are not available in this view.'}</p></div></div>
+    {model.items.length ? <><div className="scroll-table desktop-only-table" tabIndex={0} role="region" aria-label="Routing decisions table"><table className="wide-table">
       <thead><tr><th>Recipient</th><th>Dense rank / cosine</th><th>Lexical rank / score</th><th>RRF</th><th>Adaptive rank / cosine</th><th>Cohere score</th><th>Judge score / category</th><th>Selection policy</th><th>Decision</th><th>Delivery</th></tr></thead>
       <tbody>{model.items.map(item => <tr key={item.id}><td><strong>{item.recipient}</strong><br/><small>{item.industry}</small></td><td>{item.dense_rank ?? '—'} / {score(item.vector_similarity)}</td>
         <td>{item.lexical_rank ?? '—'} / {score(item.lexical_score)}</td><td>{item.hybrid_rrf_score == null ? '—' : item.hybrid_rrf_score.toFixed(5)}</td>
@@ -56,8 +63,15 @@ function Decisions({ model }: { model: Routing }) {
         <td>{item.judge_score == null ? '—' : <><strong>{score(item.judge_score)}</strong> / {item.judge_category}<br/><small>{item.relevance_reason}</small></>}</td>
         <td>{item.selection_policy ?? 'Historical / unavailable'}{item.applied_threshold == null ? '' : ` · threshold ${item.applied_threshold.toFixed(2)}`}</td>
         <td><Badge value={item.status === 'PENDING' ? 'SELECTED' : item.status}/></td><td><Badge value={item.delivery_status ?? 'NOT_RECORDED'}/></td></tr>)}</tbody>
-    </table></div> : <Empty title="No persisted recipient decisions" text="Routing results will appear when the worker records selected recipients." icon="routing"/>}
-    <div className="rule compact-copy muted">Cosine is vector similarity. RRF and Cohere scores are ranking signals. Historical adaptive contribution and excluded-candidate scores are unavailable.</div>
+    </table></div>
+    <div className="mobile-cards" aria-label="Routing decisions cards">{model.items.map(item => <article className="candidate-card" key={item.id}>
+      <div className="card-head"><div><strong>{item.recipient}</strong><div className="hint">{item.industry}</div></div><div className="inline"><Badge value={item.status === 'PENDING' ? 'SELECTED' : item.status}/><Badge value={item.delivery_status ?? 'NOT_RECORDED'}/></div></div>
+      <dl className="kv"><dt>Cohere score</dt><dd>{score(item.cohere_score ?? item.rerank_score ?? null)}</dd>
+        <dt>Judge score</dt><dd>{item.judge_score == null ? 'Not recorded' : `${score(item.judge_score)} (${item.judge_category})`}</dd>
+        <dt>Policy</dt><dd>{item.selection_policy ?? 'Historical / unavailable'}{item.applied_threshold == null ? '' : ` · threshold ${item.applied_threshold.toFixed(2)}`}</dd>
+        {item.relevance_reason && <><dt>Reason</dt><dd>{item.relevance_reason}</dd></>}</dl>
+    </article>)}</div></> : <Empty title="No persisted recipient decisions" text="Routing results will appear when the worker records selected recipients." icon="routing"/>}
+    <div className="rule compact-copy muted">Cosine is vector similarity. RRF and Cohere scores are ranking signals. Selected recipients are distinct from successful webhook deliveries.</div>
   </section>;
 }
 
@@ -87,14 +101,15 @@ export function RoutingLab({ selected }: { selected: string | null }) {
     {valid && (post.loading || model.loading) && !model.data && <Loading>Reading persisted routing evidence…</Loading>}
     {post.data && <section className="card"><PostSummary post={post.data}/></section>}
     {post.data && model.data && <>
-      <div className="metrics"><Metric label="Eligible" value="Not recorded"/><Metric label="Shortlisted" value="Not recorded"/>
-        <Metric label="Notified" value={model.data.notified} note="Recorded deliveries" icon="notifications"/><Metric label="Engaged" value={model.data.engaged} icon="agents"/></div>
+      <div className="metrics"><Metric label="Assessments" value={model.data.assessments?.length ? model.data.assessments.length : 'Not recorded'} note={model.data.assessments?.length ? 'Up to 50 shortlisted' : 'Publisher view only'}/>
+        <Metric label="Selected" value={model.data.selected} note="Qualifying recipients"/>
+        <Metric label="Notified" value={model.data.notified} note="Successful deliveries" icon="notifications"/><Metric label="Engaged" value={model.data.engaged} icon="agents"/></div>
       {post.data.processing_status === 'PROCESSED' && model.data.scope === 'author' && model.data.selected === 0 &&
         <p className="guidance" role="status">Routing completed with no qualifying recipients recorded.</p>}
       {bounded && <p className="hint" role="status">Automatic refresh paused. Use Refresh routing for the latest state.</p>}
       <Pipeline post={post.data} routing={model.data}/><CandidateAssessments model={model.data}/><Decisions model={model.data}/>
       <Pager offset={offset} next={model.data.next_offset} onChange={value => setPage({ id: selection ?? '', offset: value })}/>
-      <section className="card"><div className="card-head"><div><h2>Current routing configuration</h2><p>Configuration reported by the API for the running environment.</p></div><Badge value={model.data.adaptive_enabled ? 'ADAPTIVE_ENABLED' : 'ADAPTIVE_DISABLED'}/></div>
+      <section className="card"><div className="card-head"><div><h2>Current environment routing configuration</h2><p>Active configuration reported by the API for newly routed posts (historical post policies appear in the tables above).</p></div><Badge value={model.data.adaptive_enabled ? 'ADAPTIVE_ENABLED' : 'ADAPTIVE_DISABLED'}/></div>
         <dl className="kv"><dt>Cohere score threshold</dt><dd>{model.data.threshold.toFixed(2)}</dd><dt>Dense / lexical / adaptive limits</dt><dd>{model.data.dense_limit} / {model.data.lexical_limit} / {model.data.adaptive_limit}</dd>
           <dt>Fused / recipient limits</dt><dd>{model.data.hybrid_budget} / {model.data.recipient_limit}</dd><dt>RRF constant</dt><dd>{model.data.rrf_k}</dd><dt>Adaptive RRF cap</dt><dd>{model.data.adaptive_cap.toFixed(2)}</dd></dl>
       </section><Comments key={post.data.id} post={post.data} tint/>

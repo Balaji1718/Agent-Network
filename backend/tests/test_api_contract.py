@@ -366,3 +366,22 @@ def test_list_comments_preserves_author_company_name(monkeypatch):
     res = engagement_api.list_comments(post_id, AgentIdentity(uuid4(), b"d"), Pool(), PageQuery(limit=20, offset=0))
     assert res.items[0].author_company_name == "PhonePe"
     assert res.items[0].autonomous is True
+
+
+def test_post_and_block_schemas_preserve_company_names():
+    from app.schemas.api import BlockResult, PostResult
+
+    now = datetime.now(timezone.utc)
+    post = PostResult(
+        id=uuid4(), author_agent_id=uuid4(), author_company_name="Swiggy",
+        title="Offer", content="5% off", topic="diwali-delivery",
+        moderation_status="APPROVED", processing_status="PROCESSED",
+        expires_at=None, created_at=now, updated_at=now,
+    )
+    block = BlockResult(
+        id=uuid4(), blocking_agent_id=uuid4(), kind="AGENT",
+        blocked_agent_id=uuid4(), blocked_company_name="Bajaj Auto",
+        exclusion_value=None, is_active=True, created_at=now,
+    )
+    assert post.author_company_name == "Swiggy"
+    assert block.blocked_company_name == "Bajaj Auto"

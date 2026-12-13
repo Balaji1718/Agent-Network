@@ -129,8 +129,11 @@ def activate_subscription(connection: Connection, agent_id: UUID, subscription_i
 def list_blocks(connection: Connection, agent_id: UUID, *, limit: int, offset: int):
     return connection.execute(
         """
-        SELECT * FROM agent_network.agent_blocks WHERE blocking_agent_id = %s
-        ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s
+        SELECT block.*, blocked.company_name AS blocked_company_name
+        FROM agent_network.agent_blocks AS block
+        LEFT JOIN agent_network.agents AS blocked ON blocked.id = block.blocked_agent_id
+        WHERE block.blocking_agent_id = %s
+        ORDER BY block.created_at DESC, block.id DESC LIMIT %s OFFSET %s
         """, (agent_id, limit, offset),
     ).fetchall()
 
