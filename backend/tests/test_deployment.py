@@ -174,7 +174,7 @@ def test_cloud_entrypoint_derives_internal_api_url_for_non_default_port():
         sys.path.pop(0)
 
 
-def test_simulation_token_dir_reads_synthetic_files_and_rejects_invalid(tmp_path):
+def test_simulation_token_dir_reads_synthetic_files_and_rejects_invalid(tmp_path, monkeypatch):
     from uuid import uuid4
 
     import pytest
@@ -206,6 +206,54 @@ def test_simulation_token_dir_reads_synthetic_files_and_rejects_invalid(tmp_path
     with pytest.raises(Failure) as size_exc:
         load_simulation_token(other_id, settings)
     assert size_exc.value.code == "agent_token_unavailable"
+
+    data_dir = tmp_path / "..data"
+    data_dir.mkdir()
+    target_id = uuid4()
+    target_token = "an_" + "b" * 43
+    contained_target = data_dir / f".env.agent-token-{target_id}"
+    contained_target.write_text(target_token + "\n", encoding="ascii")
+    symlink_path = tmp_path / f".env.agent-token-{target_id}"
+
+    outside_file = tmp_path.parent / "outside-token.txt"
+    outside_file.write_text(target_token, encoding="ascii")
+    escape_id = uuid4()
+    escape_link = tmp_path / f".env.agent-token-{escape_id}"
+
+    try:
+        symlink_path.symlink_to(contained_target)
+        escape_link.symlink_to(outside_file)
+    except OSError:
+        orig_is_symlink = Path.is_symlink
+        orig_resolve = Path.resolve
+
+        def fake_is_symlink(self):
+            if self in (symlink_path, escape_link):
+                return True
+            return orig_is_symlink(self)
+
+        def fake_resolve(self, strict=False):
+            if self == symlink_path:
+                return contained_target.resolve(strict=strict)
+            if self == escape_link:
+                return outside_file.resolve(strict=strict)
+            return orig_resolve(self, strict=strict)
+
+        monkeypatch.setattr(Path, "is_symlink", fake_is_symlink)
+        monkeypatch.setattr(Path, "resolve", fake_resolve)
+
+    settings_sym = Settings(
+        _env_file=None,
+        app_env="test",
+        simulation_mode=True,
+        simulation_agent_ids=[target_id, escape_id],
+        simulation_token_dir=tmp_path,
+    )
+    assert load_simulation_token(target_id, settings_sym) == target_token
+
+    with pytest.raises(Failure) as escape_exc:
+        load_simulation_token(escape_id, settings_sym)
+    assert escape_exc.value.code == "agent_token_unavailable"
 
 
 def test_simulation_isolation_blocks_external_transport_and_unrelated_stream_events():

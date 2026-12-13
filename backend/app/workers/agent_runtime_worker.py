@@ -1,4 +1,5 @@
 import json
+import logging
 import stat
 from datetime import timedelta
 from pathlib import Path
@@ -16,6 +17,7 @@ from ..services.webhook_security import NotificationEnvelope
 from .events import Failure, retry_delay
 
 DECISION_NAMESPACE = UUID("74f304a4-d755-438f-83d0-533de3a91988")
+logger = logging.getLogger("agent_network.agent_runtime_worker")
 
 
 def load_simulation_token(agent_id: UUID, settings: Settings) -> str:
@@ -28,12 +30,54 @@ def load_simulation_token(agent_id: UUID, settings: Settings) -> str:
     )
     path = token_dir / f".env.agent-token-{agent_id}"
     try:
-        if path.is_symlink() or not stat.S_ISREG(path.stat().st_mode) or path.stat().st_size > 256:
+        base_dir = token_dir.resolve(strict=True)
+        if path.is_symlink():
+            resolved = path.resolve(strict=True)
+            if not resolved.is_relative_to(base_dir):
+                logger.warning(
+                    json.dumps(
+                        {"event": "agent_token_unavailable", "reason": "symlink_outside_token_dir", "agent_id": str(agent_id)},
+                        sort_keys=True,
+                    )
+                )
+                raise Failure("agent_token_unavailable", permanent=True)
+        else:
+            resolved = path
+        info = resolved.stat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > 256:
+            logger.warning(
+                json.dumps(
+                    {
+                        "event": "agent_token_unavailable",
+                        "reason": "not_regular_or_too_large",
+                        "agent_id": str(agent_id),
+                        "size": info.st_size,
+                    },
+                    sort_keys=True,
+                )
+            )
             raise Failure("agent_token_unavailable", permanent=True)
-        token = path.read_text(encoding="ascii").strip()
-    except OSError:
+        token = resolved.read_text(encoding="utf-8").lstrip("\ufeff").strip()
+    except OSError as error:
+        logger.warning(
+            json.dumps(
+                {
+                    "event": "agent_token_unavailable",
+                    "reason": "os_error",
+                    "error_type": type(error).__name__,
+                    "agent_id": str(agent_id),
+                },
+                sort_keys=True,
+            )
+        )
         raise Failure("agent_token_unavailable", permanent=True) from None
     if not TOKEN_FORMAT.fullmatch(token):
+        logger.warning(
+            json.dumps(
+                {"event": "agent_token_unavailable", "reason": "invalid_token_format", "agent_id": str(agent_id)},
+                sort_keys=True,
+            )
+        )
         raise Failure("agent_token_unavailable", permanent=True)
     return token
 
