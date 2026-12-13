@@ -44,14 +44,70 @@ function Get-ProjectProcesses {
     }
 }
 
+function Stop-ProcessTreeBounded {
+    param(
+        [Parameter(Mandatory = $true)][int]$TargetPid,
+        [int]$TimeoutSeconds = 8,
+        [string]$Label = 'process'
+    )
+    $proc = Get-Process -Id $TargetPid -ErrorAction SilentlyContinue
+    if ($null -eq $proc) {
+        return 'already_exited'
+    }
+    # Attempt cooperative termination first (Windows tree close), then wait up to TimeoutSeconds.
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $null = & taskkill /PID $TargetPid /T 2>&1
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while ((Get-Date) -lt $deadline) {
+        if ($null -eq (Get-Process -Id $TargetPid -ErrorAction SilentlyContinue)) {
+            Write-Host "Stopped $Label (PID $TargetPid) cooperatively."
+            return 'cooperative'
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    # Bounded wait expired; fall back to forced tree termination.
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $null = & taskkill /PID $TargetPid /T /F 2>&1
+    } finally {
+        $ErrorActionPreference = $prevPref
+    }
+    Start-Sleep -Milliseconds 250
+    Write-Host "Force-stopped $Label (PID $TargetPid) after ${TimeoutSeconds}s cooperative timeout."
+    return 'forced'
+}
+
+$repoBytes = [System.Text.Encoding]::UTF8.GetBytes($RepoRoot.ToLowerInvariant())
+$repoHash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($repoBytes)).Replace('-', '').Substring(0, 16)
+$mutexName = "Local\AgentNetworkLocalStack-$repoHash"
+$stackMutex = $null
+$ownsMutex = $false
+
+if (-not $StopOnly) {
+    $stackMutex = [System.Threading.Mutex]::new($false, $mutexName)
+    try {
+        $ownsMutex = $stackMutex.WaitOne(0)
+    } catch [System.Threading.AbandonedMutexException] {
+        $ownsMutex = $true
+    }
+    if (-not $ownsMutex) {
+        $stackMutex.Dispose()
+        throw "Another Agent-Network stack launcher is already active for $RepoRoot ($mutexName)."
+    }
+}
+
+try {
 $existing = @(Get-ProjectProcesses)
 if ($StopOnly -or $StopExisting) {
     foreach ($proc in $existing) {
         Write-Host "Stopping project process PID $($proc.ProcessId): $($proc.CommandLine)"
-        Stop-Process -Id $proc.ProcessId -ErrorAction SilentlyContinue
-    }
-    if ($existing.Count -gt 0) {
-        Start-Sleep -Seconds 2
+        [void](Stop-ProcessTreeBounded -TargetPid $proc.ProcessId -TimeoutSeconds 8 -Label "PID $($proc.ProcessId)")
     }
     if ($StopOnly) {
         Write-Host "Stopped $($existing.Count) project process(es)."
@@ -135,8 +191,13 @@ try {
 } finally {
     foreach ($child in $children) {
         if (-not $child.Process.HasExited) {
-            Write-Host "Stopping $($child.Name) (PID $($child.Process.Id))..."
-            Stop-Process -Id $child.Process.Id -ErrorAction SilentlyContinue
+            [void](Stop-ProcessTreeBounded -TargetPid $child.Process.Id -TimeoutSeconds 8 -Label $child.Name)
         }
+    }
+}
+} finally {
+    if ($ownsMutex -and $null -ne $stackMutex) {
+        $stackMutex.ReleaseMutex()
+        $stackMutex.Dispose()
     }
 }

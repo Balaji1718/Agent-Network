@@ -33,7 +33,7 @@ RETURNS TABLE (
     WHERE assessment.post_id = target_post_id
       AND post.author_agent_id = viewer.id
     ORDER BY assessment.candidate_rank ASC, assessment.target_agent_id ASC
-    LIMIT 25;
+    LIMIT 50;
 $$;
 REVOKE ALL ON FUNCTION agent_network.dashboard_post_assessments(bytea, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION agent_network.dashboard_post_assessments(bytea, uuid) TO agent_network_app;
