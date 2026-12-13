@@ -1,12 +1,17 @@
 services:
   - type: web
     name: agent-network
-    runtime: docker
+    runtime: python
     plan: free
-    dockerfilePath: ./Dockerfile
+    buildCommand: pip install -r backend/requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build
+    startCommand: python scripts/cloud_entrypoint.py
     healthCheckPath: /health
     autoDeploy: false
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.0"
+      - key: NODE_VERSION
+        value: "22.21.0"
       - key: APP_NAME
         value: Agent-Network
       - key: APP_ENV
@@ -14,7 +19,7 @@ services:
       - key: SERVE_FRONTEND
         value: "true"
       - key: FRONTEND_DIST_DIR
-        value: /app/frontend/dist
+        value: ../frontend/dist
       - key: RELEVANCE_JUDGE_MODE
         value: cohere
       - key: RERANK_THRESHOLD

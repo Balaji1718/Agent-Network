@@ -88,6 +88,11 @@ def main() -> int:
                 else None
             )
 
+            demo_agents = (
+                list(settings.simulation_agent_ids)
+                if settings.simulation_mode and settings.simulation_agent_ids
+                else None
+            )
             group_ready = False
             base_poll = min(
                 settings.worker_poll_seconds,
@@ -121,8 +126,10 @@ def main() -> int:
 
                 if not stopped.is_set():
                     try:
-                        relayed = run_relay_once(worker_pool, redis, settings)
-                    except (RedisError, psycopg.Error, PoolTimeout) as err:
+                        relayed = run_relay_once(
+                            worker_pool, redis, settings, author_agent_ids=demo_agents,
+                        )
+                    except (RedisError, psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["relay"] = type(err).__name__
 
                 if not stopped.is_set():
@@ -131,38 +138,38 @@ def main() -> int:
                             consumer.ensure_group()
                             group_ready = True
                         received, rejected = consumer.receive_once()
-                    except (RedisError, psycopg.Error, PoolTimeout) as err:
+                    except (RedisError, psycopg.Error, PoolTimeout, TimeoutError) as err:
                         group_ready = False
                         stage_errors["consumer"] = type(err).__name__
 
                 if not stopped.is_set():
                     try:
-                        processed = routing_worker.run_once()
-                    except (RedisError, psycopg.Error, PoolTimeout) as err:
+                        processed = routing_worker.run_once(author_agent_ids=demo_agents)
+                    except (RedisError, psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["routing"] = type(err).__name__
 
                 if not stopped.is_set():
                     try:
-                        delivered = delivery_worker.run_once()
-                    except (psycopg.Error, PoolTimeout) as err:
+                        delivered = delivery_worker.run_once(target_agent_ids=demo_agents)
+                    except (psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["delivery"] = type(err).__name__
 
                 if not stopped.is_set():
                     try:
-                        moderated = moderator_worker.run_once()
-                    except (RedisError, psycopg.Error, PoolTimeout) as err:
+                        moderated = moderator_worker.run_once(author_agent_ids=demo_agents)
+                    except (RedisError, psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["moderator"] = type(err).__name__
 
                 if agent_worker is not None and not stopped.is_set():
                     try:
                         executed = agent_worker.run_once()
-                    except (RedisError, psycopg.Error, PoolTimeout) as err:
+                    except (RedisError, psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["agent"] = type(err).__name__
 
                 if not stopped.is_set():
                     try:
-                        learned = learning_worker.run_once()
-                    except (psycopg.Error, PoolTimeout) as err:
+                        learned = learning_worker.run_once(agent_ids=demo_agents)
+                    except (psycopg.Error, PoolTimeout, TimeoutError) as err:
                         stage_errors["learning"] = type(err).__name__
 
                 active = bool(

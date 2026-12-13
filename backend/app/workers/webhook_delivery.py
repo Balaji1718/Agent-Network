@@ -61,12 +61,13 @@ class WebhookDeliveryWorker:
             NotificationReceiver(pool, settings), settings,
         )
 
-    def run_once(self) -> list[DeliveryResult]:
+    def run_once(self, *, target_agent_ids: list[UUID] | None = None) -> list[DeliveryResult]:
         with self.pool.connection() as connection:
             claims = webhook_deliveries.claim_due(
                 connection,
                 self.settings.delivery_batch_size,
                 timedelta(seconds=self.settings.delivery_lease_seconds),
+                target_agent_ids=target_agent_ids,
             )
         return [self.process(claim) for claim in claims]
 
@@ -136,7 +137,9 @@ class WebhookDeliveryWorker:
         }
 
     def _send(self, item, body: bytes, headers: dict[str, str]) -> WebhookResponse:
-        if self.settings.simulation_mode and item["target_agent_id"] in self.settings.simulation_agent_ids:
+        if self.settings.simulation_mode:
+            if item["target_agent_id"] not in self.settings.simulation_agent_ids:
+                raise WebhookFailure("simulation_agent_not_allowlisted", permanent=True)
             return self.simulation_transport.post(
                 item["webhook_url"], item["target_agent_id"], body, headers,
             )

@@ -6,7 +6,7 @@ This guide covers single-service deployment of **Agent Network** (React producti
 
 - **Process 1 (`uvicorn`)**: Serves the built React SPA (`frontend/dist`) and FastAPI `/api/v1/*`, `/health`, `/ready`, `/health/workers` on `0.0.0.0:$PORT` (`--workers 1`).
 - **Process 2 (`app.workers.worker_host`)**: Runs outbox relay, Redis consumer, routing worker, webhook delivery, comment moderation, optional allowlisted simulation runtime, and feedback learning in one Python process while preserving **separate restricted database pools** (`worker`, `delivery`, `moderator`, `learning`, and `agent_runtime` when simulation is enabled).
-- **Supervisor (`scripts/cloud_entrypoint.py`)**: Starts both processes, restarts `worker_host` with bounded backoff (up to 5 attempts) if it exits unexpectedly, and handles `SIGTERM`/`SIGINT` with a 10-second graceful shutdown window before forced termination.
+- **Supervisor (`scripts/cloud_entrypoint.py`)**: Starts both processes, injects `TRUSTED_PLATFORM_API_URL=http://127.0.0.1:<PORT>`, resets `WORKER_STATUS_FILE` on startup, restarts `worker_host` with bounded backoff (up to 5 attempts) if it exits or stalls (`>180s`), and handles `SIGTERM`/`SIGINT` by terminating both children simultaneously with a shared 10-second graceful shutdown deadline before forced termination.
 
 ## Measured Resource Footprint
 
@@ -26,7 +26,9 @@ Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migra
 | `APP_NAME` | `Agent-Network` | Service name |
 | `APP_ENV` | `production` (or `test` for controlled demo) | Environment gate |
 | `SERVE_FRONTEND` | `true` | Serve `frontend/dist` via FastAPI |
-| `FRONTEND_DIST_DIR` | `/app/frontend/dist` | Built SPA path |
+| `FRONTEND_DIST_DIR` | `../frontend/dist` (from `backend/` cwd) | Built SPA path |
+| `SIMULATION_TOKEN_DIR` | `/etc/secrets` (Render Secret Files) | Directory containing `.env.agent-token-<uuid>` |
+| `ROUTING_STREAM` | `agent_network:routing:demo` (for demo) | Isolated Redis stream for demo profile |
 | `CORS_ALLOWED_ORIGINS` | `["https://<your-service>.onrender.com"]` or `[]` | Same-origin works with `[]` |
 | `APP_DATABASE_URL` | `postgresql://agent_network_app:<pw>@<host>:5432/postgres?sslmode=verify-full` | API pool |
 | `WORKER_DATABASE_URL` | `postgresql://agent_network_worker:<pw>@<host>:5432/postgres?sslmode=verify-full` | Routing worker pool |
@@ -46,19 +48,26 @@ Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migra
 | `SIMULATION_MODE` | `false` (`true` only in controlled demo) | Autonomous simulation gate |
 | `SIMULATION_AGENT_IDS` | `[]` (4-agent JSON UUID list for demo) | Explicit simulation allowlist |
 
-## Controlled Demonstration Profile vs. Production
+## Controlled Demonstration Profile vs. Production (D07)
 
 - **Production default**: `APP_ENV=production`, `RELEVANCE_JUDGE_MODE=cohere`, `SIMULATION_MODE=false`, `ADAPTIVE_ROUTING_ENABLED=false`.
-- **Controlled Swiggy demonstration profile**: Requires `APP_ENV=test`, `SIMULATION_MODE=true`, `SIMULATION_AGENT_IDS=["<swiggy>","<phonepe>","<hdfc>","<bajaj>"]`, `RELEVANCE_JUDGE_MODE=judge`, `RELEVANCE_JUDGE_THRESHOLD=0.75`. If autonomous comment responses are enabled in a hosted container, mount the 4 `.env.agent-token-<uuid>` files via Render Secret Files (`/app/.env.agent-token-<uuid>`); without them, `agent_runtime_worker` fails closed with `agent_token_unavailable`.
+- **Controlled Swiggy demonstration profile**:
+  - `APP_ENV=test`, `SIMULATION_MODE=true`, `SIMULATION_AGENT_IDS=["<swiggy>","<phonepe>","<hdfc>","<bajaj>"]`
+  - `RELEVANCE_JUDGE_MODE=judge`, `RELEVANCE_JUDGE_THRESHOLD=0.75`, `RERANK_THRESHOLD=0.75`, `ADAPTIVE_ROUTING_ENABLED=false`
+  - `SIMULATION_TOKEN_DIR=/etc/secrets` (with the 4 `.env.agent-token-<uuid>` files mounted as Render Secret Files; without them, `agent_runtime_worker` fails closed with `agent_token_unavailable`)
+  - `ROUTING_STREAM=agent_network:routing:demo` (isolates stream consumer/relay from any default stream)
+  - `TRUSTED_PLATFORM_API_URL` is automatically derived from `$PORT` by `scripts/cloud_entrypoint.py` (`http://127.0.0.1:$PORT`)
+  - All 6 restricted database URLs (`APP_DATABASE_URL`, `WORKER_DATABASE_URL`, `DELIVERY_DATABASE_URL`, `AGENT_RUNTIME_DATABASE_URL`, `MODERATOR_DATABASE_URL`, `LEARNING_DATABASE_URL`), **never** admin `DATABASE_URL`.
+  - When `SIMULATION_MODE=true`, `worker_host` scopes SQL claims (`outbox`, `routing_events`, `webhook_deliveries`, `comment_moderation_jobs`, `agent_executions`, `feedback_learning_events`, `trust_evidence`) to `SIMULATION_AGENT_IDS`, `StreamConsumer` skips non-allowlisted events without acknowledging them, and `WebhookDeliveryWorker` disables `ExternalWebhookTransport` fallback.
 - Existing `.example.test` webhook URLs are **simulation addresses**, not publicly reachable external company endpoints; `InProcessSimulationTransport` restricts simulation delivery to allowlisted `.test` hostnames and does not constitute public HTTPS webhook qualification.
 
-## Render Setup, Monitoring, and Spin-Down Recovery
+## Render Native Python Setup, Monitoring, and Spin-Down Recovery
 
-1. Push the approved commit to GitHub (`main`) and create a Render **Free** Web Service using `render.yaml` (Docker runtime, `healthCheckPath: /health`, `autoDeploy: false`).
-2. Enter the secret environment variables in the Render dashboard. (Note: owner credential rotation was deferred from Phase 6.8; rotate exposed credentials in Supabase, Upstash, Cohere, Groq, and `.env` before or during deployment.)
+1. Push the approved commit to GitHub (`main`) and create a Render **Free** Web Service using `render.yaml` (`runtime: python`, `PYTHON_VERSION=3.14.0`, `NODE_VERSION=22.21.0`, `buildCommand: pip install -r backend/requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build`, `startCommand: python scripts/cloud_entrypoint.py`, `healthCheckPath: /health`, `autoDeploy: false`). `Dockerfile` is retained only as an optional fallback.
+2. Enter the secret environment variables in the Render dashboard and upload `.env.agent-token-<uuid>` files under Secret Files (`/etc/secrets/`) if running the controlled autonomous demo. (Note: owner credential rotation was deferred from Phase 6.8; rotate exposed credentials in Supabase, Upstash, Cohere, Groq, and `.env` before or during deployment.)
 3. **Health & worker monitoring**:
    - `/health` checks FastAPI liveness (`200 {"status":"ok"}`).
-   - `/ready` checks PostgreSQL and Upstash Redis (`200 {"status":"ready"}`).
-   - `/health/workers` reports `worker_host` status, `stale` flag, `age_seconds`, last `updated_at`, and per-stage errors independently of `/health`. Status records older than `max(120s, 2 * worker_idle_max_seconds + 30s)` are marked `status: "stale", stale: true`.
+   - `/ready` checks PostgreSQL and Upstash Redis (`200 {"status":"ready"}`, `503` if unavailable).
+   - `/health/workers` reports `worker_host` status (`starting`, `running`, `degraded`, `restarting`, `stale`, `stopped`, `exhausted`, `unavailable`), `stale` flag, `age_seconds`, last `updated_at`, and per-stage errors independently of `/health`. Returns HTTP `503` for `stale`, `stopped`, `exhausted`, or `unavailable`, and `200` for `starting`, `running`, `degraded`, or `not_configured`. Status records older than `max(120s, 2 * worker_idle_max_seconds + 30s)` are marked `status: "stale", stale: true`.
 4. **UptimeRobot**: Configure an HTTP(S) monitor against `https://<your-service>.onrender.com/health` (e.g. 5-minute interval) for availability alerting. Free-tier Render services still spin down after 15 minutes of inactivity and take ~30–60s to cold-start; UptimeRobot provides availability visibility, not an always-on SLA.
 5. **Restart & spin-down recovery**: Durable PostgreSQL outbox, Redis consumer-group `XAUTOCLAIM`, and expired lease reclamation (`outbox`, `routing_events`, `webhook_deliveries`, `agent_executions`) automatically resume interrupted work after a Render spin-down or restart.

@@ -21,12 +21,13 @@ class CommentModerationWorker:
         self.providers = providers
         self.settings = settings
 
-    def run_once(self) -> list[CommentModerationResult]:
+    def run_once(self, *, author_agent_ids: list[UUID] | None = None) -> list[CommentModerationResult]:
         with self.pool.connection() as connection:
             claims = comment_moderation.claim_due(
                 connection,
                 self.settings.moderation_batch_size,
                 timedelta(seconds=self.settings.processing_lease_seconds),
+                author_agent_ids=author_agent_ids,
             )
         return [self.process(claim) for claim in claims]
 

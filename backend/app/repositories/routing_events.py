@@ -36,7 +36,7 @@ def reject_entry(connection: Connection, stream: str, entry_id: str, reason: str
     )
 
 
-def claim_due(connection: Connection, stream: str, limit: int, lease: timedelta):
+def claim_due(connection: Connection, stream: str, limit: int, lease: timedelta, *, author_agent_ids: list[UUID] | None = None):
     return connection.execute(
         """
         WITH due AS (
@@ -45,6 +45,14 @@ def claim_due(connection: Connection, stream: str, limit: int, lease: timedelta)
                 (status IN ('PENDING', 'RETRY') AND next_attempt_at <= statement_timestamp())
                 OR (status = 'CLAIMED' AND lease_expires_at <= statement_timestamp())
             )
+            AND (
+                %s::uuid[] IS NULL OR EXISTS (
+                    SELECT 1 FROM agent_network.outbox AS ob
+                    JOIN agent_network.posts AS post ON post.id = ob.aggregate_id
+                    WHERE ob.id = agent_network.routing_events.event_id
+                        AND post.author_agent_id = ANY(%s::uuid[])
+                )
+            )
             ORDER BY CASE WHEN status = 'CLAIMED' THEN lease_expires_at ELSE next_attempt_at END, event_id
             LIMIT %s FOR UPDATE SKIP LOCKED
         )
@@ -52,7 +60,7 @@ def claim_due(connection: Connection, stream: str, limit: int, lease: timedelta)
             attempt_count = event.attempt_count + 1, claim_token = gen_random_uuid(),
             lease_expires_at = statement_timestamp() + %s
         FROM due WHERE event.event_id = due.event_id RETURNING event.*
-        """, (stream, limit, lease),
+        """, (stream, author_agent_ids, author_agent_ids, limit, lease),
     ).fetchall()
 
 

@@ -6,7 +6,14 @@ from psycopg import Connection
 from .routing_events import StaleClaim
 
 
-def claim_due(connection: Connection, limit: int, lease: timedelta, *, event_ids: list[UUID] | None = None):
+def claim_due(
+    connection: Connection,
+    limit: int,
+    lease: timedelta,
+    *,
+    event_ids: list[UUID] | None = None,
+    target_agent_ids: list[UUID] | None = None,
+):
     return connection.execute(
         """
         WITH due AS (
@@ -15,6 +22,7 @@ def claim_due(connection: Connection, limit: int, lease: timedelta, *, event_ids
                 AND next_retry_at <= statement_timestamp()
                 AND (claim_token IS NULL OR lease_expires_at <= statement_timestamp())
                 AND (%s::uuid[] IS NULL OR event_id = ANY(%s::uuid[]))
+                AND (%s::uuid[] IS NULL OR target_agent_id = ANY(%s::uuid[]))
             ORDER BY next_retry_at, id
             LIMIT %s FOR UPDATE SKIP LOCKED
         )
@@ -25,7 +33,7 @@ def claim_due(connection: Connection, limit: int, lease: timedelta, *, event_ids
         FROM due WHERE delivery.id = due.id
         RETURNING delivery.*
         """,
-        (event_ids, event_ids, limit, lease),
+        (event_ids, event_ids, target_agent_ids, target_agent_ids, limit, lease),
     ).fetchall()
 
 

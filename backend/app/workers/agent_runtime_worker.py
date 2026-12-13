@@ -21,7 +21,12 @@ DECISION_NAMESPACE = UUID("74f304a4-d755-438f-83d0-533de3a91988")
 def load_simulation_token(agent_id: UUID, settings: Settings) -> str:
     if not settings.simulation_mode or agent_id not in settings.simulation_agent_ids:
         raise Failure("simulation_not_allowed", permanent=True)
-    path = PROJECT_ENV_FILE.with_name(f".env.agent-token-{agent_id}")
+    token_dir = (
+        settings.simulation_token_dir
+        if settings.simulation_token_dir is not None
+        else PROJECT_ENV_FILE.parent
+    )
+    path = token_dir / f".env.agent-token-{agent_id}"
     try:
         if path.is_symlink() or not stat.S_ISREG(path.stat().st_mode) or path.stat().st_size > 256:
             raise Failure("agent_token_unavailable", permanent=True)

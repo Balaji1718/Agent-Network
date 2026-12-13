@@ -19,6 +19,7 @@ class StreamConsumer:
     def __init__(self, pool, redis, settings):
         self.pool = pool
         self.redis = redis
+        self.settings = settings
         self.stream = settings.routing_stream
         self.group = settings.routing_group
         self.batch_size = settings.worker_batch_size
@@ -51,6 +52,7 @@ class StreamConsumer:
         if not entries:
             return 0, 0
         valid_count = rejected_count = 0
+        acked_ids = []
         with self.pool.connection() as connection:
             for entry_id, fields in entries:
                 payload = fields.get(b"event") if isinstance(fields, dict) else None
@@ -61,6 +63,13 @@ class StreamConsumer:
                     )
                 except ValidationError:
                     event = None
+                if (
+                    event is not None
+                    and self.settings.simulation_mode
+                    and self.settings.simulation_agent_ids
+                    and event.author_agent_id not in self.settings.simulation_agent_ids
+                ):
+                    continue
                 if event is not None and routing_events.accept_event(connection, self.stream, event):
                     valid_count += 1
                 else:
@@ -69,6 +78,8 @@ class StreamConsumer:
                         "invalid_envelope" if event is None else "unverified_event",
                     )
                     rejected_count += 1
-        # Every entry now has a recoverable database handoff or a durable rejection.
-        self.redis.eval(ACK_SCRIPT, 1, self.stream, self.group, *(entry_id for entry_id, _ in entries))
+                acked_ids.append(entry_id)
+        # Every handled entry now has a recoverable database handoff or a durable rejection.
+        if acked_ids:
+            self.redis.eval(ACK_SCRIPT, 1, self.stream, self.group, *acked_ids)
         return valid_count, rejected_count

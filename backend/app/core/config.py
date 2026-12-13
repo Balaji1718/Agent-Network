@@ -98,6 +98,7 @@ class Settings(BaseSettings):
     serve_frontend: bool = False
     frontend_dist_dir: Path | None = None
     worker_status_file: Path | None = None
+    simulation_token_dir: Path | None = None
     redis_url: SecretStr | None = None
     cohere_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None

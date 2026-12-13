@@ -17,12 +17,13 @@ class RelayResult:
     seconds: float
 
 
-def run_relay_once(pool, redis, settings, *, event_ids=None) -> list[RelayResult]:
+def run_relay_once(pool, redis, settings, *, event_ids=None, author_agent_ids=None) -> list[RelayResult]:
     started = perf_counter()
     with pool.connection() as connection:
         rows = outbox.claim(
             connection, event_type="post.published", limit=settings.worker_batch_size,
             lease=timedelta(seconds=settings.outbox_lease_seconds), event_ids=event_ids,
+            author_agent_ids=author_agent_ids,
         )
     results = []
     for row in rows:

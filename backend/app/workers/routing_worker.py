@@ -35,11 +35,12 @@ class RoutingWorker:
         self.providers = providers
         self.settings = settings
 
-    def run_once(self) -> list[RoutingResult]:
+    def run_once(self, *, author_agent_ids: list[UUID] | None = None) -> list[RoutingResult]:
         with self.pool.connection() as connection:
             claims = routing_events.claim_due(
                 connection, self.settings.routing_stream, self.settings.worker_batch_size,
                 timedelta(seconds=self.settings.processing_lease_seconds),
+                author_agent_ids=author_agent_ids,
             )
         return [self.process(claim) for claim in claims]
 
