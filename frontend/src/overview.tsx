@@ -78,11 +78,11 @@ function LearningPanel() {
 function ThresholdChart() {
   const rows = recorded.thresholds.filter(row => [.5,.6,.65,.75].includes(row.threshold));
   return <svg className="chart" viewBox="0 0 420 154" role="img" aria-label={`F1 by threshold. ${rows.map(row => `${row.f1.toFixed(3)} at ${row.threshold.toFixed(2)}`).join(', ')}.`}>
-    <path d="M32 110H410M32 65H410M32 20H410" stroke="#dce3ed"/><text x="5" y="24" fill="#52637a" fontSize="12">1.0</text><text x="9" y="114" fill="#52637a" fontSize="12">0</text>
+    <path d="M32 110H410M32 65H410M32 20H410" stroke="var(--border)"/><text x="5" y="24" fill="var(--sub)" fontSize="12">1.0</text><text x="9" y="114" fill="var(--sub)" fontSize="12">0</text>
     {rows.map((row, i) => <g key={row.threshold} transform={`translate(${55 + i*92},0)`}>
-      <rect x="0" y={110 - row.f1 * 90} width="48" height={Math.max(2, row.f1 * 90)} rx="4" fill={row.threshold === .75 ? '#17243a' : '#5145cd'}/>
-      <text x="24" y="134" textAnchor="middle" fill="#17243a" fontSize="12">{row.threshold.toFixed(2)}</text>
-      <text x="24" y={101 - row.f1 * 90} textAnchor="middle" fill="#17243a" fontSize="11">{row.f1.toFixed(3)}</text>
+      <rect x="0" y={110 - row.f1 * 90} width="48" height={Math.max(2, row.f1 * 90)} rx="4" fill={row.threshold === .75 ? 'var(--chart-highlight)' : 'var(--purple)'}/>
+      <text x="24" y="134" textAnchor="middle" fill="var(--ink)" fontSize="12">{row.threshold.toFixed(2)}</text>
+      <text x="24" y={101 - row.f1 * 90} textAnchor="middle" fill="var(--ink)" fontSize="11">{row.f1.toFixed(3)}</text>
     </g>)}
   </svg>;
 }

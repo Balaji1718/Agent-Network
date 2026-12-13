@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { agentPath, ApiError, request, uuidPattern, type Profile, type Session } from './api';
 import { SessionContext } from './session';
+import { useTheme, type ThemePreference } from './theme';
 import { Badge, Dialog, ErrorBox, Icon, useRead } from './ui';
 import { Agents, Security } from './agents';
 import { Feed } from './feed';
@@ -70,6 +71,7 @@ export default function App() {
   const [location, setLocation] = useState(() => window.location.pathname + window.location.search);
   const [menu, setMenu] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const { preference: theme, setPreference: setTheme } = useTheme();
   const ref = useRef<Session | null>(null);
   const [known, setKnown] = useState<{ id: string; name: string }[]>([]);
   const [dialog, setDialog] = useState<string | null>(null);
@@ -166,6 +168,22 @@ export default function App() {
           <button className="icon-button mobile-menu" aria-label={menu ? 'Close navigation' : 'Open navigation'} aria-expanded={menu} aria-controls="workspace-navigation" onClick={() => setMenu(!menu)}><Icon name={menu ? 'close' : 'menu'}/></button>
           <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" size={14}/><strong>{page[1]}</strong></div>
           <div className="top-actions"><span className="api-status"><span className={`status-dot ${health.data?.status === 'ok' ? 'up' : ''}`}/>{health.data?.status === 'ok' ? 'API connected' : health.loading ? 'Checking API' : 'API unavailable'}</span>
+            <div className="theme-switch" role="group" aria-label="Theme">
+              {([['light', 'Light', 'sun'], ['dark', 'Dark', 'moon'], ['system', 'System', 'system']] as [ThemePreference, string, string][]).map(([value, label, icon]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={theme === value ? 'theme-option active' : 'theme-option'}
+                  aria-pressed={theme === value}
+                  aria-label={`${label} theme`}
+                  title={`${label} theme`}
+                  onClick={() => setTheme(value)}
+                >
+                  <Icon name={icon} size={15}/>
+                  <span className="theme-label">{label}</span>
+                </button>
+              ))}
+            </div>
             {session ? <><select className="identity-select" aria-label="Active agent" value={session.profile.id} onChange={event => { assign(null); setDialog(event.target.value === 'switch' ? '' : event.target.value); }}>
               <option value={session.profile.id}>{session.profile.company_name}</option>{known.filter(item => item.id !== session.profile.id).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}<option value="switch">Switch agent…</option>
             </select><button className="icon-button" aria-label="Disconnect agent" title="Disconnect agent" onClick={disconnect}><Icon name="close" size={17}/></button></> :

@@ -63,6 +63,9 @@ export function Icon({ name, size = 19 }: { name: string; size?: number }) {
     evaluation: 'M3 3v18h18M7 16l4-5 4 2 5-7', security: 'M12 22s7-4 7-10V5l-7-3-7 3v7c0 6 7 10 7 10zM9 12l2 2 4-4',
     arrow: 'M4 12h16m-6-6 6 6-6 6', chevron: 'M9 18l6-6-6-6', plus: 'M12 5v14M5 12h14', menu: 'M4 6h16M4 12h16M4 18h16', close: 'M6 6l12 12M6 18 18 6',
     refresh: 'M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0111-2l3 3M4 16l3 3a7 7 0 0011-2', link: 'M10 13l4-4M8 16l-1 1a4 4 0 01-6-6l4-4a4 4 0 016 0m2 1 1-1a4 4 0 016 6l-4 4a4 4 0 01-6 0',
+    sun: 'M12 4V2M12 22v-2M4.93 4.93 3.51 3.51M20.49 20.49l-1.42-1.42M4 12H2M22 12h-2M4.93 19.07l-1.42 1.42M20.49 3.51l-1.42 1.42M12 7a5 5 0 100 10 5 5 0 000-10z',
+    moon: 'M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z',
+    system: 'M3 5a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V5zM8 21h8M12 17v4',
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name] ?? paths.link}/></svg>;
 }
