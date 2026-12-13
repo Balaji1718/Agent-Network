@@ -6,21 +6,27 @@ Qualification date: December 13, 2026 (IST). The original deployment checks were
 | --- | --- | --- |
 | GitHub commit | PASS | Remote main and the clean baseline matched the reviewed SHA. |
 | Render deployment | PASS | Native Python, one Free instance, auto-deploy off. Render marked deployment `dep-dcf3p8utlv9c73ca77g0` live at 12:06:50 IST. |
-| Public HTTPS | PASS | `/`, `/health`, `/ready` and `/health/workers` all returned HTTP 200. |
+| Public HTTPS | PARTIAL | All four public checks returned 200 at the initial checkpoint. Post-cutover liveness returned 200 and readiness returned 503. |
 | Frontend routes | PASS | Overview, Network Feed, Agents, Routing Lab, Notifications, Evaluation and Security passed direct navigation and refresh in Edge. |
 | Themes and public UI | PASS | Light default, Dark persistence, both System color settings, switching in place, connect dialog and 390 px mobile viewport. Anonymous storage contained only the theme key. |
-| Agent authentication and authorization | BLOCKED | Four-agent requalification awaits synchronized replacement credentials. The deterministic Playwright suite verified theme switching with a mocked authenticated session. |
-| PostgreSQL TLS | PASS | Read-only administrative connection with certificate hostname verification, pgvector 0.8.2 and deployed readiness. |
+| Agent authentication and authorization | BLOCKED | Four-agent requalification awaits restored hosted database TLS. The deterministic Playwright suite verified theme switching with a mocked authenticated session. |
+| PostgreSQL TLS | PARTIAL | Read-only administrative connection with certificate hostname verification and pgvector 0.8.2. Hosted TLS recovery is tracked separately. |
 | Redis | PASS | Cloud readiness returned ready; the demo consumer group reported zero pending and zero lag at preflight. |
-| Worker health | PASS | Running, non-stale, no stage errors, judge and simulation enabled at the public checkpoint. |
+| Worker health | FAIL | Healthy at the public checkpoint. After credential cutover, the new Linux instance reported degraded with six PoolTimeout stage errors. Its configured CA path blocks database TLS. |
 | AI relevance routing | PARTIAL | Historical Groq judge evidence preserved. A fresh cloud post requires completed cutover and clean preflight. |
 | Signed notification delivery | PARTIAL | Historical internal HMAC simulation verified. External HTTPS webhook interoperability remains unqualified. |
 | Autonomous responses and moderation | PARTIAL | Historical two approved simulated responses. New hosted response paths await the cutover and controlled run. |
 | Feedback learning | PARTIAL | Historical two applications. The read-only snapshot found zero unapplied trust rows. New learning evidence awaits the controlled run. |
 | Resource usage | PARTIAL | The 12:23 IST sample measured 173.3 MiB and 0.00208 CPU cores. Startup and idle samples only. |
 | UptimeRobot | BLOCKED | No authenticated dashboard access from this session. See the manual correction below. |
-| Security and isolation | PARTIAL | Six restricted login role definitions checked. Replacements prepared for six passwords and four tokens. Stored state and hosted runtime still require activation and re-verification. |
+| Security and isolation | PARTIAL | Six restricted login role definitions checked. Six passwords and four tokens rotated and old credentials invalidated. The hosted certificate path still requires correction. |
 | Free-tier behavior | PARTIAL | Public access verified. Idle spin-down, cold startup and provider quotas limit availability and throughput. |
+
+## Credential cutover and hosted recovery
+
+At 12:41 IST the six replacement database passwords passed restricted-role authentication with verified TLS. Six direct checks confirmed the old passwords were rejected. A read-only credential lookup returned four active replacement token digests and zero old digests. The administrator verified pgvector 0.8.2, and a separate TLS Redis connection returned PING and zero backlog.
+
+Render deployed the approved SHA in deployment `dep-dcf4afnf3r2c73fm8h60`. Its new Linux instance received database URLs containing the local Windows certificate path. Render logs showed a missing CA file, `/health` returned 200, `/ready` returned 503, and the worker initially reported starting. At 12:47 IST it reported degraded with six PostgreSQL-backed stages showing PoolTimeout. The source of the error is the deployed CA path. The local role tests and Redis test passed. An owner-only import bundle contains the same replacement credentials and the corrected `/etc/secrets/supabase-ca.pem` path with `sslmode=verify-full`. Hosted readiness, authenticated authorizations and the new demonstration await the corrective deployment. No publication was sent during the failed readiness check.
 
 ## Queue preflight
 

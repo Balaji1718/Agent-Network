@@ -19,7 +19,7 @@ This guide covers single-service deployment of **Agent Network** (React producti
 
 ## Environment Variable Checklist (No Secrets Committed)
 
-Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migrations on startup. Use Linux system CA verification (`sslmode=verify-full`; omit any Windows `sslrootcert` path so `sslrootcert=system` uses `/etc/ssl/certs/ca-certificates.crt`).
+Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migrations on startup. The qualified Supabase pooler configuration uses `sslmode=verify-full` and `sslrootcert=/etc/secrets/supabase-ca.pem` in each of the six hosted database URLs. Upload the provider CA as the existing `supabase-ca.pem` Render Secret File. Maintain separate local and hosted URL bundles because each uses the certificate path on its own filesystem.
 
 | Variable | Production Default / Placeholder | Purpose |
 | --- | --- | --- |
