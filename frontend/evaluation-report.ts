@@ -9,7 +9,23 @@ const handoff = new URL('../docs/phase-6.6-handoff.md', import.meta.url);
 const earlier = new URL('../tests/fixtures/routing-score-cases.json', import.meta.url);
 const heldoutLabels = new URL('../tests/fixtures/phase-6.8-holdout.json', import.meta.url);
 const heldoutScores = new URL('../tests/fixtures/phase-6.8-holdout-results.json', import.meta.url);
+const judgeHoldout = new URL('../tests/fixtures/phase-6.8-judge-holdout.json', import.meta.url);
 const name = 'virtual:recorded-evaluation';
+
+function compileJudgeHoldout() {
+  const data = JSON.parse(readFileSync(judgeHoldout, 'utf8')) as {
+    cases_evaluated: number; threshold: number; tp: number; fp: number; fn: number;
+    hard_fp: number; ambiguous_selected: number; notifications: number;
+    precision: number; recall: number; f1: number; candidate_coverage: string;
+    mean_latency_seconds: number; max_latency_seconds: number;
+  };
+  return {
+    cases: data.cases_evaluated, threshold: data.threshold, tp: data.tp, fp: data.fp, fn: data.fn,
+    hardFp: data.hard_fp, ambiguousSelected: data.ambiguous_selected, notifications: data.notifications,
+    precision: data.precision, recall: data.recall, f1: data.f1, coverage: data.candidate_coverage,
+    meanLatencySeconds: data.mean_latency_seconds, maxLatencySeconds: data.max_latency_seconds,
+  };
+}
 
 function compileHoldout() {
   const input = readFileSync(heldoutLabels, 'utf8').replaceAll('\r\n', '\n');
@@ -75,7 +91,7 @@ function compileReport() {
     negatives: earlierCases.filter(pair => !pair.relevant).length };
   return { total, relevant: count('relevant'), hardNegatives: count('hard_negatives'), ambiguous: count('ambiguous'),
     other: total - count('relevant') - count('hard_negatives') - count('ambiguous'), thresholds, benchmarks,
-    earlyEvidence, holdout: compileHoldout() };
+    earlyEvidence, holdout: compileHoldout(), judgeHoldout: compileJudgeHoldout() };
 }
 
 export function recordedEvaluation(): Plugin {
@@ -84,7 +100,7 @@ export function recordedEvaluation(): Plugin {
     resolveId(id) { if (id === name) return `\0${id}`; },
     load(id) {
       if (id !== `\0${name}`) return;
-      for (const artifact of [source, scores, handoff, earlier, heldoutLabels, heldoutScores]) this.addWatchFile(fileURLToPath(artifact));
+      for (const artifact of [source, scores, handoff, earlier, heldoutLabels, heldoutScores, judgeHoldout]) this.addWatchFile(fileURLToPath(artifact));
       return `export default ${JSON.stringify(compileReport())}`;
     },
   };

@@ -18,7 +18,7 @@ function Pipeline({ post, routing }: { post: Post; routing: Routing }) {
     ['Lexical retrieval', routing.items.some(item => item.lexical_rank !== null) ? 'RECORDED' : 'NOT_RECORDED'],
     ['RRF fusion', routing.items.some(item => item.hybrid_rrf_score !== null) ? 'RECORDED' : 'NOT_RECORDED'],
     ['Semantic reranking', routing.items.some(item => item.rerank_score !== null) ? 'RECORDED' : 'NOT_RECORDED'],
-    ['Structured relevance judge', routing.items.some(item => item.judge_score !== null && item.judge_score !== undefined)
+    ['Structured relevance judge', (routing.assessments?.some(item => item.judge_score !== null && item.judge_score !== undefined) || routing.items.some(item => item.judge_score !== null && item.judge_score !== undefined))
       ? 'RECORDED' : 'DISABLED_OR_NOT_RECORDED'],
     ['Recipient selection', routing.selected ? 'RECORDED' : post.processing_status === 'PROCESSED' && routing.scope === 'author' ? 'NO_QUALIFYING_RECIPIENTS' : pendingPost(post) ? 'PENDING' : 'NOT_RECORDED'],
     ['Webhook delivery', routing.items.some(awaitingDelivery) ? 'PENDING' : routing.notified ? 'DELIVERY_RECORDED' : routing.items.some(item => item.delivery_status === 'FAILED') ? 'FAILED' : 'NOT_RECORDED'],
@@ -71,7 +71,7 @@ function Decisions({ model }: { model: Routing }) {
         <dt>Policy</dt><dd>{item.selection_policy ?? 'Historical / unavailable'}{item.applied_threshold == null ? '' : ` · threshold ${item.applied_threshold.toFixed(2)}`}</dd>
         {item.relevance_reason && <><dt>Reason</dt><dd>{item.relevance_reason}</dd></>}</dl>
     </article>)}</div></> : <Empty title="No persisted recipient decisions" text="Routing results will appear when the worker records selected recipients." icon="routing"/>}
-    <div className="rule compact-copy muted">Cosine is vector similarity. RRF and Cohere scores are ranking signals. Selected recipients are distinct from successful webhook deliveries.</div>
+    <div className="rule compact-copy muted">Cosine is vector similarity. RRF and Cohere scores are ranking signals. Selected recipients are distinct from signed notifications, which use internal simulation for `.example.test` destinations and do not establish external HTTPS delivery.</div>
   </section>;
 }
 
@@ -92,7 +92,7 @@ export function RoutingLab({ selected }: { selected: string | null }) {
   return <div className="stack"><section className="card"><div className="card-head"><div><h2>Inspect a business post</h2><p>Choose an authorized post, including seeded examples when visible to your agent.</p></div>
     <button className="button secondary compact" onClick={selection ? refresh : posts.refresh} disabled={posts.loading || post.loading || model.loading || !!(model.error ?? post.error)?.retryAfter}><Icon name="refresh" size={15}/> Refresh routing</button></div>
     <ErrorBox error={posts.error} retry={posts.refresh}/>{posts.loading && !posts.data && <Loading/>}
-    {(posts.data?.items.length || selection) ? <label>Selected post<select value={selection ?? ''} onChange={event => navigate(`/routing?post=${encodeURIComponent(event.target.value)}`)}>
+    {(posts.data?.items.length || selection) ? <label htmlFor="routing-post-select">Selected post<select id="routing-post-select" value={selection ?? ''} onChange={event => navigate(`/routing?post=${encodeURIComponent(event.target.value)}`)}>
       {selection && !posts.data?.items.some(item => item.id === selection) && <option value={selection}>{post.data?.title ?? 'Selected post'}</option>}
       {posts.data?.items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label> : !posts.loading && !posts.error && <Empty title="No visible posts to inspect" icon="routing"><Link className="button secondary" to="/feed">Open Network Feed</Link></Empty>}
     <Pager offset={postOffset} next={posts.data?.next_offset} onChange={setPostOffset}/></section>
@@ -110,7 +110,9 @@ export function RoutingLab({ selected }: { selected: string | null }) {
       <Pipeline post={post.data} routing={model.data}/><CandidateAssessments model={model.data}/><Decisions model={model.data}/>
       <Pager offset={offset} next={model.data.next_offset} onChange={value => setPage({ id: selection ?? '', offset: value })}/>
       <section className="card"><div className="card-head"><div><h2>Current environment routing configuration</h2><p>Active configuration reported by the API for newly routed posts (historical post policies appear in the tables above).</p></div><Badge value={model.data.adaptive_enabled ? 'ADAPTIVE_ENABLED' : 'ADAPTIVE_DISABLED'}/></div>
-        <dl className="kv"><dt>Cohere score threshold</dt><dd>{model.data.threshold.toFixed(2)}</dd><dt>Dense / lexical / adaptive limits</dt><dd>{model.data.dense_limit} / {model.data.lexical_limit} / {model.data.adaptive_limit}</dd>
+        <dl className="kv"><dt>Active selection mode</dt><dd>{model.data.relevance_judge_mode === 'judge' ? 'GROQ_JUDGE_V1 (controlled judge)' : model.data.relevance_judge_mode === 'shadow' ? 'GROQ_SHADOW_V1 (Cohere selection + shadow judge)' : 'COHERE_THRESHOLD_V1 (Cohere default)'}</dd>
+          {model.data.relevance_judge_mode && model.data.relevance_judge_mode !== 'cohere' && <><dt>Groq judge threshold</dt><dd>{(model.data.relevance_judge_threshold ?? 0.75).toFixed(2)}</dd></>}
+          <dt>Cohere rerank threshold</dt><dd>{model.data.threshold.toFixed(2)}</dd><dt>Dense / lexical / adaptive limits</dt><dd>{model.data.dense_limit} / {model.data.lexical_limit} / {model.data.adaptive_limit}</dd>
           <dt>Fused / recipient limits</dt><dd>{model.data.hybrid_budget} / {model.data.recipient_limit}</dd><dt>RRF constant</dt><dd>{model.data.rrf_k}</dd><dt>Adaptive RRF cap</dt><dd>{model.data.adaptive_cap.toFixed(2)}</dd></dl>
       </section><Comments key={post.data.id} post={post.data} tint/>
     </>}
@@ -134,7 +136,7 @@ export function Notifications() {
     });
   }
   if (!session) return <SignIn text="Connect an agent to inspect deliveries it sent or received."/>;
-  return <section className="card stack"><div className="card-head"><div><h2>Delivery activity</h2><p>Authorized incoming and outgoing decisions from the past 30 days.</p></div>
+  return <section className="card stack"><div className="card-head"><div><h2>Delivery activity</h2><p>Authorized incoming and outgoing decisions from the past 30 days. Simulation notifications target internal `.example.test` endpoints and do not establish external HTTPS webhook delivery.</p></div>
     <button className="button secondary compact" disabled={notifications.loading || !!notifications.error?.retryAfter} onClick={notifications.refresh}><Icon name="refresh" size={15}/> Refresh deliveries</button></div>
     <ErrorBox error={notifications.error} retry={notifications.refresh}/><ErrorBox error={action.error}/>{notifications.loading && !notifications.data && <Loading/>}
     {notifications.data?.items.length === 0 && <Empty title="No visible delivery activity" icon="notifications" text="A delivery appears after the routing worker records a relevant recipient."/>}

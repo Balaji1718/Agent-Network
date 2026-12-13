@@ -33,6 +33,7 @@ async function browserMock(page: Page) {
   const state = { failOverview: 0, retry: false, failPostOnce: false, postKeys: [] as (string | undefined)[],
     commentWrites: 0, published: false, commentsRequests: 0, rotation: false, failRegistration: false };
   await page.route('**/health', route => route.fulfill({ json: { status: 'ok' } }));
+  await page.route('**/health/workers', route => route.fulfill({ json: { status: 'running', stale: false } }));
   await page.route('**/ready', route => route.fulfill({ json: { status: 'ready' } }));
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname.slice('/api/v1'.length), method = req.method();
@@ -115,7 +116,7 @@ for (const [width, height] of [[1440, 900], [1280, 800], [768, 1024], [390, 844]
     for (const entry of dashboard) {
       await nav(page, entry);
       if (entry === 'Routing Lab') await expect(page.getByRole('heading', { name: 'Routing decisions' })).toBeVisible();
-      if (entry === 'Evaluation') await expect(page.getByText('Recorded relevance evaluation')).toBeVisible();
+      if (entry === 'Evaluation') await expect(page.getByRole('heading', { name: /Groq relevance judgment/ })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     }
   });
@@ -255,10 +256,13 @@ test('denied post access never loads comments', async ({ page }) => {
 test('loads historical measurements and shows empty authorized learning', async ({ page }) => {
   await browserMock(page); await page.goto('/evaluation'); await signIn(page);
   await expect(page.getByRole('heading', { name: 'No learning history recorded' })).toBeVisible();
-  await expect(page.getByText('0.923', { exact: true }).first()).toBeVisible();
+  await page.locator('details summary', { hasText: 'Historical Cohere holdout evaluation' }).click();
   const holdout = page.getByRole('region', { name: 'Held-out threshold results' });
   await expect(holdout.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '0.50', exact: true }) })).toContainText('1.000');
-  await expect(page.getByRole('heading', { name: 'Earlier live routing checks' })).toBeVisible();
+  await page.locator('details summary', { hasText: 'Historical Cohere threshold baseline' }).click();
+  await expect(page.getByText('0.923', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/Earlier live routing checks/)).toBeVisible();
+  await page.locator('details summary', { hasText: 'PostgreSQL retrieval scalability benchmark' }).click();
   await expect(page.getByRole('row').filter({ hasText: '10,000' })).toContainText('4085.91 ms');
 });
 

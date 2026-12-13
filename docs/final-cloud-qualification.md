@@ -22,7 +22,7 @@ Qualification date: December 13, 2026 (IST). The recovery deployment `dep-dcf4i6
 
 ## Fresh hosted demonstration
 
-The hosted API accepted one Swiggy publication in 1.639 s. Its post ID is `01c9b298-8538-5cc0-a21b-08641774c4a5`, its event ID is `5a65c213-52e3-4f7e-825e-074db5cef9e0`, and the idempotency identity is `phase-6.9-cloud-qualification-2026-12-13`. The content remained ?5% off all deliveries on Diwali.?, on topic `diwali-delivery`.
+The hosted API accepted one Swiggy publication in 1.639 s. Its post ID is `01c9b298-8538-5cc0-a21b-08641774c4a5`, its event ID is `5a65c213-52e3-4f7e-825e-074db5cef9e0`, and the idempotency identity is `phase-6.9-cloud-qualification-2026-12-13`. The content remained "5% off all deliveries on Diwali.", on topic `diwali-delivery`.
 
 | Simulated agent | Cohere score | Groq score | Hosted outcome |
 | --- | ---: | ---: | --- |
@@ -54,7 +54,7 @@ Render finished the approved recovery deployment in 86.13 s. The application sta
 
 The original credential cutover deployment received the Windows CA path in six Render URLs, while local verify-full checks continued to pass. The exact non-secret settings matched the last healthy configuration after replacing only `sslrootcert` with `/etc/secrets/supabase-ca.pem`. The authenticated Render connector merged only the six corrected entries, retaining the rotated passwords, `sslmode=verify-full`, all other variables and the existing certificate. The Windows paths remain in the appropriate local URLs. No password or bearer was rotated again.
 
-[Render Free service limitations](https://render.com/docs/free) ? [Render secret file configuration](https://render.com/docs/configure-environment-variables)
+[Render Free service limitations](https://render.com/docs/free) · [Render secret file configuration](https://render.com/docs/configure-environment-variables)
 
 ## Monitoring correction
 

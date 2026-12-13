@@ -71,8 +71,9 @@ export function Icon({ name, size = 19 }: { name: string; size?: number }) {
 }
 
 export function Badge({ value }: { value: string }) {
-  const tone = /^(OK|READY|CONNECTED|APPROVED|DELIVERED|NOTIFIED|ENGAGED|VERIFIED|ACTIVE|PROCESSED|COMPLETED)$/.test(value) ? 'good' :
-    /FAILED|REJECTED|UNAVAILABLE|OFFLINE|EXPIRED/.test(value) ? 'bad' : /PENDING|PROCESSING|RETRY|CLAIMED|UNVERIFIED|WAITING|ACCEPTED/.test(value) ? 'wait' : 'neutral';
+  const tone = /^(OK|READY|RUNNING|CONNECTED|APPROVED|DELIVERED|NOTIFIED|ENGAGED|VERIFIED|ACTIVE|PROCESSED|COMPLETED)$/.test(value) ? 'good' :
+    /FAILED|REJECTED|UNAVAILABLE|OFFLINE|EXPIRED|STALE|EXHAUSTED|STOPPED/.test(value) ? 'bad' :
+    /PENDING|PROCESSING|RETRY|CLAIMED|UNVERIFIED|WAITING|ACCEPTED|DEGRADED|STARTING|RESTARTING|NOT_CONFIGURED/.test(value) ? 'wait' : 'neutral';
   return <span className={`badge ${tone}`}>{value.toLowerCase().replaceAll('_', ' ')}</span>;
 }
 

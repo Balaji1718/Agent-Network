@@ -35,6 +35,8 @@ def routing_diagnostics(post_id: UUID, agent: Agent, pool: Pool, page: Paginatio
         hybrid_budget=settings.hybrid_candidate_budget, recipient_limit=settings.max_routing_recipients,
         rrf_k=settings.rrf_k, adaptive_enabled=settings.adaptive_routing_enabled,
         adaptive_cap=settings.learning_max_adaptive_contribution,
+        relevance_judge_mode=settings.relevance_judge_mode,
+        relevance_judge_threshold=settings.relevance_judge_threshold,
         assessments=all_assessments,
     )
 

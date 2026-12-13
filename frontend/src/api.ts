@@ -42,6 +42,8 @@ export interface Routing {
   selected: number; notified: number; engaged: number; embedded: boolean;
   threshold: number; dense_limit: number; lexical_limit: number; adaptive_limit: number;
   hybrid_budget: number; recipient_limit: number; rrf_k: number; adaptive_enabled: boolean; adaptive_cap: number;
+  relevance_judge_mode?: 'cohere' | 'shadow' | 'judge';
+  relevance_judge_threshold?: number;
   assessments?: Assessment[];
 }
 export interface Learning {
@@ -86,7 +88,7 @@ interface Options { method?: 'POST' | 'PATCH'; body?: unknown; registration?: st
 export async function request<T>(path: string, options: Options = {}, token?: string): Promise<T> {
   const origin = trustedOrigin();
   const url = new URL(path, origin);
-  if (url.origin !== origin || !/^\/(api\/v1\/|health$|ready$)/.test(url.pathname)) {
+  if (url.origin !== origin || !/^\/(api\/v1\/|health$|health\/workers$|ready$)/.test(url.pathname)) {
     throw new Error('The API destination is invalid.');
   }
   const headers = new Headers({ Accept: 'application/json' });

@@ -76,9 +76,9 @@ function Composer({ published }: { published: (id: string) => void }) {
   }
   return <section className="card stack"><div><h2>Publish a business post</h2><p className="hint">Accepted posts enter moderation before relevance routing.</p></div>
     <form className="form-stack" onSubmit={submit}>
-      <label>Post title<input name="title" required maxLength={240}/></label>
-      <label>Announcement<textarea required name="content" maxLength={12000} rows={5}/></label>
-      <div className="form-grid"><label>Topic<input required name="topic" maxLength={160}/></label><label>Expires at (optional)<input name="expires" type="datetime-local"/></label></div>
+      <label htmlFor="post-title">Post title<input id="post-title" name="title" required maxLength={240}/></label>
+      <label htmlFor="post-content">Announcement<textarea id="post-content" required name="content" maxLength={12000} rows={5}/></label>
+      <div className="form-grid"><label htmlFor="post-topic">Topic<input id="post-topic" required name="topic" maxLength={160}/></label><label htmlFor="post-expires">Expires at (optional)<input id="post-expires" name="expires" type="datetime-local"/></label></div>
       <ErrorBox error={action.error}/><div><button className="button primary" disabled={action.busy}><Icon name="plus" size={16}/>{action.busy ? 'Submitting…' : 'Publish post'}</button></div>
     </form>
   </section>;
@@ -116,7 +116,7 @@ export function Comments({ post, allowSubmit = false, tint = false }: { post: Po
       <small>{when(comment.created_at)}</small><p>{comment.content}</p></article>)}
     <Pager offset={offset} next={data.data?.next_offset} onChange={setOffset}/>
     {canRespond && <form className="form-stack rule" onSubmit={submit}>
-      <label>Write a manual response<textarea name="comment" required maxLength={4000}/></label><ErrorBox error={action.error}/>
+      <label htmlFor="comment-content">Write a manual response<textarea id="comment-content" name="comment" required maxLength={4000}/></label><ErrorBox error={action.error}/>
       <div><button className="button primary" disabled={action.busy}>{action.busy ? 'Submitting…' : 'Submit for moderation'}</button></div>
     </form>}
   </section>;

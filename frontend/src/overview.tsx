@@ -9,8 +9,16 @@ import { PostBadges } from './feed';
 export function Overview({ health }: { health: ReturnType<typeof useRead<{ status: string }>> }) {
   const { session, call } = useSession();
   const ready = useRead(signal => request<{ status: string }>('/ready', { signal }), 'ready');
+  const workers = useRead(signal => request<{ status: string; stale?: boolean }>('/health/workers', { signal }), 'workers');
   const summary = useRead(signal => call<Summary>('/api/v1/dashboard/overview', { signal }), 'overview', Boolean(session));
   const activity = useRead(signal => call<Page<Post>>(paged('/api/v1/posts', 0, 5), { signal }), 'recent-posts', Boolean(session));
+  const workerState = workers.loading && !workers.data && !workers.error
+    ? 'PENDING'
+    : workers.error
+      ? 'UNAVAILABLE'
+      : workers.data?.stale || workers.data?.status === 'stale'
+        ? 'STALE'
+        : (workers.data?.status ?? 'UNAVAILABLE').toUpperCase();
   const data = summary.data;
   const metrics = [
     { label: 'Publications', value: data?.publications, note: 'Your posts', icon: 'feed' },
@@ -39,12 +47,13 @@ export function Overview({ health }: { health: ReturnType<typeof useRead<{ statu
           {activity.data?.items.map(post => <div className="entry" key={post.id}><div className="card-head"><div><Link to={`/feed?post=${post.id}`}>{post.title}</Link><p>{when(post.created_at)}</p></div><PostBadges post={post}/></div></div>)}
         </>}
       </section>
-      <div className="stack"><section className="card stack"><div className="card-head"><div><h2>System health</h2><p>Current API and dependency checks.</p></div>
-        <button className="icon-button" aria-label="Refresh system health" onClick={() => { health.refresh(); ready.refresh(); }} disabled={health.loading || ready.loading || !!ready.error?.retryAfter}><Icon name="refresh" size={16}/></button></div>
+      <div className="stack"><section className="card stack"><div className="card-head"><div><h2>System health</h2><p>Current API, dependency, and worker checks.</p></div>
+        <button className="icon-button" aria-label="Refresh system health" onClick={() => { health.refresh(); ready.refresh(); workers.refresh(); }} disabled={health.loading || ready.loading || workers.loading || !!ready.error?.retryAfter}><Icon name="refresh" size={16}/></button></div>
         <dl className="kv"><dt>API liveness</dt><dd><Badge value={health.error ? 'UNAVAILABLE' : health.data?.status === 'ok' ? 'OK' : 'PENDING'}/></dd>
           <dt>Database + Redis readiness</dt><dd><Badge value={ready.error ? 'UNAVAILABLE' : ready.data?.status === 'ready' ? 'READY' : 'PENDING'}/></dd>
-          <dt>Worker and AI provider availability</dt><dd>Not checked</dd></dl>
-        <p className="hint">Liveness checks the API process. Readiness checks PostgreSQL and Redis. Workers and AI models require separate evidence.</p><ErrorBox error={ready.error} retry={ready.refresh}/>
+          <dt>Worker availability</dt><dd><Badge value={workerState}/></dd>
+          <dt>AI provider availability</dt><dd>Checked per job</dd></dl>
+        <p className="hint">Liveness checks the API process. Readiness checks PostgreSQL and Redis. Worker availability reads the consolidated worker heartbeat. AI providers are verified per job.</p><ErrorBox error={ready.error} retry={ready.refresh}/>
       </section>
       {session && <section className="card stack"><h2>Publication outcomes</h2><dl className="kv"><dt>Failed deliveries</dt><dd>{data?.failed ?? '—'}</dd><dt>Engaged recipients</dt><dd>{data?.engaged ?? '—'}</dd><dt>Ignored deliveries</dt><dd>{data?.ignored ?? '—'}</dd></dl></section>}
       </div>
@@ -88,30 +97,48 @@ function ThresholdChart() {
 }
 
 export function Evaluation() {
-  const {holdout, earlyEvidence} = recorded;
+  const {holdout, earlyEvidence, judgeHoldout} = recorded;
   return <div className="stack">
-    <section className="card stack"><div className="card-head"><div><h2>Held-out relevance evaluation</h2>
-      <p>Phase 6.8 · production-formatted Cohere reranking · {holdout.posts} synthetic posts and {holdout.profiles} profiles.</p></div><Badge value="HISTORICAL"/></div>
-      <div className="metrics"><Metric label="Relevant pairs retrieved" value={`${holdout.coverage} / ${holdout.relevant}`}/>
-        <Metric label="Hard negatives" value={holdout.hardNegatives}/><Metric label="Ambiguous pairs" value={holdout.ambiguous}/>
-        <Metric label="SQL-ineligible pairs" value={holdout.ineligible}/></div>
-      <div className="scroll-table" tabIndex={0} role="region" aria-label="Held-out threshold results"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th><th>Notifications</th></tr></thead><tbody>
-        {holdout.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td><td>{row.notifications}</td></tr>)}</tbody></table></div>
-      <p className="guidance">0.75 remains the production default. The 0.50 cutoff was tested in an isolated business simulation. Ambiguous choices are counted in notification volume, and SQL-ineligible pairs are excluded from scoring.</p>
+    <LearningPanel/>
+    <section className="card stack"><div className="card-head"><div><h2>Groq relevance judgment &amp; cloud qualification</h2>
+      <p>Recorded structured Groq judge benchmark ({judgeHoldout.cases} synthetic cases at threshold {judgeHoldout.threshold.toFixed(2)}) and controlled cloud demonstration.</p></div><Badge value="RECORDED"/></div>
+      <div className="metrics">
+        <Metric label="Judge candidate coverage" value={judgeHoldout.coverage} note={`${judgeHoldout.cases} evaluated cases`}/>
+        <Metric label="Holdout precision / recall / F1" value={`${judgeHoldout.precision.toFixed(3)} / ${judgeHoldout.recall.toFixed(3)} / ${judgeHoldout.f1.toFixed(3)}`} note={`Hard FP ${judgeHoldout.hardFp} · Ambiguous ${judgeHoldout.ambiguousSelected}`}/>
+        <Metric label="Mean / max judge latency" value={`${judgeHoldout.meanLatencySeconds.toFixed(3)} s / ${judgeHoldout.maxLatencySeconds.toFixed(3)} s`} note="Recorded holdout calls"/>
+        <Metric label="Cloud demonstration outcome" value="2 / 3 selected" note="HDFC 0.95 · PhonePe 0.93 · Bajaj 0.10"/>
+      </div>
+      <p className="guidance">The controlled cloud demonstration completed the full Post → Route → Respond → Learn flow: two signed internal simulation notifications (202), two approved autonomous responses, and two applied feedback learning signals. Small synthetic samples, free-tier spin-down, quota limits, and internal `.example.test` simulation leave general production accuracy and external HTTPS delivery unestablished. Adaptive routing remains disabled.</p>
     </section>
-    <section className="card stack"><div className="card-head"><div><h2>Recorded relevance evaluation</h2><p>Phase 6.6 · synthetic business opportunities · small sample.</p></div><Badge value="HISTORICAL"/></div>
-      <div className="metrics"><Metric label="Labeled pairs" value={recorded.total}/><Metric label="Relevant pairs" value={recorded.relevant}/><Metric label="Hard negatives" value={recorded.hardNegatives}/><Metric label="Ambiguous / other negatives" value={`${recorded.ambiguous} / ${recorded.other}`}/></div>
-      <div className="grid-2"><div className="scroll-table" tabIndex={0} role="region" aria-label="Threshold evaluation table"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
-        {recorded.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td></tr>)}</tbody></table></div>
-        <div><h3>F1 at selected thresholds</h3><ThresholdChart/><p className="guidance">The recorded configuration used 0.75. The 0.50 result is a candidate for a larger holdout. Precision is shown as zero when no notifications were selected.</p></div></div>
-    </section>
-    <section className="card"><div className="card-head"><div><h2>Earlier live routing checks</h2><p>Phase 6.4 · existing synthetic business scenarios.</p></div><Badge value="HISTORICAL"/></div>
-      <p className="compact-copy">The archived record contains {earlyEvidence.pairs} scored pairs, of which {earlyEvidence.above} met 0.75. It includes {earlyEvidence.negatives} scored negatives.</p></section>
-    <section className="card stack"><div className="card-head"><div><h2>PostgreSQL scalability</h2><p>Phase 6.6 · single connection · synthetic 1536-dimensional vectors.</p></div><Badge value="HISTORICAL"/></div>
-      <div className="scroll-table" tabIndex={0} role="region" aria-label="PostgreSQL benchmark table"><table className="wide-table"><thead><tr><th>Agents</th><th>Eligible</th><th>Server eligibility</th><th>Server dense</th><th>Client dense</th><th>Client lexical</th><th>Client adaptive</th><th>Fused counts</th></tr></thead><tbody>
-        {recorded.benchmarks.map(row => <tr key={row.agents}><th scope="row">{row.agents.toLocaleString()}</th><td>{row.eligible.toLocaleString()}</td>
-          <td>{row.serverEligibility.toFixed(2)} ms</td><td>{row.serverDense.toFixed(2)} ms</td><td>{row.clientDense.toFixed(2)} ms</td><td>{row.clientLexical.toFixed(2)} ms</td><td>{row.clientAdaptive.toFixed(2)} ms</td><td>{row.fusedCounts}</td></tr>)}</tbody></table></div>
-      <p className="hint">Five timed trials per workload on PostgreSQL 17.12 and pgvector 0.8.2. Dense, lexical, and adaptive sources and fused results stayed within 50 candidates. These measurements describe single-session retrieval latency.</p>
-    </section><LearningPanel/>
+    <details className="card stack">
+      <summary><strong>Historical Cohere holdout evaluation</strong> · {holdout.posts} synthetic posts and {holdout.profiles} profiles <Badge value="HISTORICAL"/></summary>
+      <div className="stack rule">
+        <div className="metrics"><Metric label="Relevant pairs retrieved" value={`${holdout.coverage} / ${holdout.relevant}`}/>
+          <Metric label="Hard negatives" value={holdout.hardNegatives}/><Metric label="Ambiguous pairs" value={holdout.ambiguous}/>
+          <Metric label="SQL-ineligible pairs" value={holdout.ineligible}/></div>
+        <div className="scroll-table" tabIndex={0} role="region" aria-label="Held-out threshold results"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th><th>Notifications</th></tr></thead><tbody>
+          {holdout.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td><td>{row.notifications}</td></tr>)}</tbody></table></div>
+        <p className="guidance">0.75 remains the production Cohere default. The 0.50 cutoff was tested in an isolated business simulation. Ambiguous choices are counted in notification volume, and SQL-ineligible pairs are excluded from scoring.</p>
+      </div>
+    </details>
+    <details className="card stack">
+      <summary><strong>Historical Cohere threshold baseline &amp; earlier routing checks</strong> · {recorded.total} labeled pairs <Badge value="HISTORICAL"/></summary>
+      <div className="stack rule">
+        <div className="metrics"><Metric label="Labeled pairs" value={recorded.total}/><Metric label="Relevant pairs" value={recorded.relevant}/><Metric label="Hard negatives" value={recorded.hardNegatives}/><Metric label="Ambiguous / other negatives" value={`${recorded.ambiguous} / ${recorded.other}`}/></div>
+        <div className="grid-2"><div className="scroll-table" tabIndex={0} role="region" aria-label="Threshold evaluation table"><table><thead><tr><th>Threshold</th><th>TP</th><th>FP</th><th>FN</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
+          {recorded.thresholds.map(row => <tr key={row.threshold}><th scope="row">{row.threshold.toFixed(2)}</th><td>{row.tp}</td><td>{row.fp}</td><td>{row.fn}</td><td>{row.precision.toFixed(3)}</td><td>{row.recall.toFixed(3)}</td><td>{row.f1.toFixed(3)}</td></tr>)}</tbody></table></div>
+          <div><h3>F1 at selected thresholds</h3><ThresholdChart/><p className="guidance">The recorded configuration used 0.75. The 0.50 result is a candidate for a larger holdout. Precision is shown as zero when no notifications were selected.</p></div></div>
+        <p className="compact-copy">Earlier live routing checks archived {earlyEvidence.pairs} scored pairs, of which {earlyEvidence.above} met 0.75, including {earlyEvidence.negatives} scored negatives.</p>
+      </div>
+    </details>
+    <details className="card stack">
+      <summary><strong>PostgreSQL retrieval scalability benchmark</strong> · single connection · synthetic 1536-d vectors <Badge value="HISTORICAL"/></summary>
+      <div className="stack rule">
+        <div className="scroll-table" tabIndex={0} role="region" aria-label="PostgreSQL benchmark table"><table className="wide-table"><thead><tr><th>Agents</th><th>Eligible</th><th>Server eligibility</th><th>Server dense</th><th>Client dense</th><th>Client lexical</th><th>Client adaptive</th><th>Fused counts</th></tr></thead><tbody>
+          {recorded.benchmarks.map(row => <tr key={row.agents}><th scope="row">{row.agents.toLocaleString()}</th><td>{row.eligible.toLocaleString()}</td>
+            <td>{row.serverEligibility.toFixed(2)} ms</td><td>{row.serverDense.toFixed(2)} ms</td><td>{row.clientDense.toFixed(2)} ms</td><td>{row.clientLexical.toFixed(2)} ms</td><td>{row.clientAdaptive.toFixed(2)} ms</td><td>{row.fusedCounts}</td></tr>)}</tbody></table></div>
+        <p className="hint">Five timed trials per workload on PostgreSQL 17.12 and pgvector 0.8.2. Dense, lexical, and adaptive sources and fused results stayed within 50 candidates. These measurements describe single-session retrieval latency.</p>
+      </div>
+    </details>
   </div>;
 }

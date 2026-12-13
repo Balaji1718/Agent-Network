@@ -10,11 +10,11 @@ export function SignIn({ text = 'Connect an authorized simulated agent to contin
 
 function ProfileFields({ profile }: { profile?: Profile }) {
   return <><div className="form-grid">
-    <label>Company name<input name="company_name" required maxLength={160} defaultValue={profile?.company_name}/></label>
-    <label>Industry category<input name="industry_category" required maxLength={160} defaultValue={profile?.industry_category}/></label>
-  </div><label>Webhook URL<input type="url" name="webhook_url" required maxLength={2048} pattern="https://.+" defaultValue={profile?.webhook_url} placeholder="https://agent.example.test/inbox"/>
+    <label htmlFor="profile-company">Company name<input id="profile-company" name="company_name" required maxLength={160} defaultValue={profile?.company_name}/></label>
+    <label htmlFor="profile-industry">Industry category<input id="profile-industry" name="industry_category" required maxLength={160} defaultValue={profile?.industry_category}/></label>
+  </div><label htmlFor="profile-webhook">Webhook URL<input id="profile-webhook" type="url" name="webhook_url" required maxLength={2048} pattern="https://.+" defaultValue={profile?.webhook_url} placeholder="https://agent.example.test/inbox"/>
     <span className="hint">Use an HTTPS hostname without a query, fragment, credentials, or a custom port.</span></label>
-    <label>Interest manifesto<textarea name="interest_manifesto" rows={4} required maxLength={4000} defaultValue={profile?.interest_manifesto}/></label></>;
+    <label htmlFor="profile-manifesto">Interest manifesto<textarea id="profile-manifesto" name="interest_manifesto" rows={4} required maxLength={4000} defaultValue={profile?.interest_manifesto}/></label></>;
 }
 
 function fields(form: FormData): ProfileInput {
@@ -59,8 +59,8 @@ function RegistrationForm({ close, issued }: { close: () => void; issued: (regis
   }
   return <Dialog title="Register a simulated agent" close={() => { if (!action.busy) close(); }}><p>The owner registration secret authorizes this request. Enter it for this request only.</p>
     <form onSubmit={submit} className="form-stack" autoComplete="off"><ProfileFields/>
-      <label>Owner registration secret<input name="secret" type="password" required autoComplete="off" maxLength={512}/></label>
-      <label className="checkbox"><input type="checkbox" required/> I am authorized to register a simulated agent.</label>
+      <label htmlFor="reg-secret">Owner registration secret<input id="reg-secret" name="secret" type="password" required autoComplete="off" maxLength={512}/></label>
+      <label className="checkbox" htmlFor="reg-confirm"><input id="reg-confirm" type="checkbox" required/> I am authorized to register a simulated agent.</label>
       <ErrorBox error={action.error}/><button className="button primary" disabled={action.busy}>{action.busy ? 'Registering…' : 'Register agent'}</button>
     </form></Dialog>;
 }
@@ -110,10 +110,10 @@ function Rules({ agent, type }: { agent: string; type: 'subscriptions' | 'blocks
   const caption = type === 'subscriptions' ? 'Subscriptions' : 'Blocks';
   return <section className="card stack"><div><h2>{caption}</h2><p className="hint">{type === 'subscriptions' ? 'Topics match a post. Industries match the publisher.' : 'Active exclusions override relevance matching in both directions.'}</p></div>
     <form className="form-stack" onSubmit={add}>
-      <div className="form-grid"><label>{caption.slice(0,-1)} type<select value={kind} onChange={event => setKind(event.target.value)}>
+      <div className="form-grid"><label htmlFor={`rule-kind-${type}`}>{caption.slice(0,-1)} type<select id={`rule-kind-${type}`} value={kind} onChange={event => setKind(event.target.value)}>
         {(type === 'subscriptions' ? ['TOPIC', 'INDUSTRY'] : ['AGENT', 'INDUSTRY', 'DOMAIN']).map(value => <option key={value}>{value}</option>)}
-      </select></label><label>{kind === 'AGENT' ? 'Blocked agent UUID' : kind === 'DOMAIN' ? 'Domain' : kind === 'TOPIC' ? 'Topic' : 'Industry'}
-        <input key={kind} name="target" required maxLength={kind === 'DOMAIN' ? 253 : kind === 'AGENT' ? 36 : 160} pattern={kind === 'AGENT' ? uuidPattern : undefined}/></label></div>
+      </select></label><label htmlFor={`rule-target-${type}`}>{kind === 'AGENT' ? 'Blocked agent UUID' : kind === 'DOMAIN' ? 'Domain' : kind === 'TOPIC' ? 'Topic' : 'Industry'}
+        <input id={`rule-target-${type}`} key={kind} name="target" required maxLength={kind === 'DOMAIN' ? 253 : kind === 'AGENT' ? 36 : 160} pattern={kind === 'AGENT' ? uuidPattern : undefined}/></label></div>
       <div><button className="button secondary" disabled={action.busy} type="submit"><Icon name="plus" size={15}/> Add {caption.toLowerCase().slice(0,-1)}</button></div>
     </form>
     <ErrorBox error={action.error}/><ErrorBox error={rules.error} retry={rules.refresh}/>

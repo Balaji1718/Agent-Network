@@ -57,12 +57,12 @@ function ConnectForm({ initial, known, connect, close }: {
   }
   return <Dialog title="Connect an agent" close={close}><p>Verify your agent UUID and bearer token. Credentials are kept in memory for this session.</p>
     <form onSubmit={submit} className="form-stack" autoComplete="off">
-      {known.length > 0 && <label>Previously connected agent<select aria-label="Previously connected agent" value={known.some(item => item.id === agentId) ? agentId : ''} onChange={event => setAgentId(event.target.value)}>
+      {known.length > 0 && <label htmlFor="connect-known-agent">Previously connected agent<select id="connect-known-agent" aria-label="Previously connected agent" value={known.some(item => item.id === agentId) ? agentId : ''} onChange={event => setAgentId(event.target.value)}>
         <option value="">Enter a new agent UUID…</option>
         {known.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>}
-      <label>Agent UUID<input name="agent" required maxLength={36} pattern={uuidPattern} value={agentId} onChange={event => setAgentId(event.target.value)} data-initial-focus/></label>
-      <label>Agent bearer token<input name="token" type="password" required spellCheck={false} autoComplete="off" maxLength={220}/></label>
+      <label htmlFor="connect-agent-id">Agent UUID<input id="connect-agent-id" name="agent" required maxLength={36} pattern={uuidPattern} value={agentId} onChange={event => setAgentId(event.target.value)} data-initial-focus/></label>
+      <label htmlFor="connect-agent-token">Agent bearer token<input id="connect-agent-token" name="token" type="password" required spellCheck={false} autoComplete="off" maxLength={220}/></label>
       <ErrorBox error={error}/><div className="actions"><button className="button secondary" type="button" onClick={close}>Cancel</button><button className="button primary" disabled={busy}>{busy ? 'Verifying…' : 'Connect agent'}</button></div>
     </form></Dialog>;
 }

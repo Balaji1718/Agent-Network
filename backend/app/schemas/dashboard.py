@@ -74,6 +74,8 @@ class DashboardRouting(Page[DashboardRoute]):
     rrf_k: int
     adaptive_enabled: bool
     adaptive_cap: float
+    relevance_judge_mode: Literal['cohere', 'shadow', 'judge'] = 'cohere'
+    relevance_judge_threshold: float = 0.75
     assessments: list[DashboardAssessment] = []
 
 
