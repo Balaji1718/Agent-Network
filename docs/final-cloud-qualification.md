@@ -1,57 +1,48 @@
 # Final cloud qualification
 
-Qualification date: December 13, 2026 (IST). The original deployment checks were taken between 12:17 and 12:19 IST, before the approved credential cutover. The code deployed at that checkpoint matched GitHub and the local clean baseline at `e67f1c78d6a0a823e2764c4a89e3006c8d71773f`.
+Qualification date: December 13, 2026 (IST). The recovery deployment `dep-dcf4i6k0916s739sgbmg` went live at 12:59:53 IST on `e67f1c78d6a0a823e2764c4a89e3006c8d71773f`. The native Python service remains on Render Free with one instance and auto-deploy disabled.
 
 | Requirement | Status | Evidence |
 | --- | --- | --- |
-| GitHub commit | PASS | Remote main and the clean baseline matched the reviewed SHA. |
-| Render deployment | PASS | Native Python, one Free instance, auto-deploy off. Render marked deployment `dep-dcf3p8utlv9c73ca77g0` live at 12:06:50 IST. |
-| Public HTTPS | PARTIAL | All four public checks returned 200 at the initial checkpoint. Post-cutover liveness returned 200 and readiness returned 503. |
-| Frontend routes | PASS | Overview, Network Feed, Agents, Routing Lab, Notifications, Evaluation and Security passed direct navigation and refresh in Edge. |
-| Themes and public UI | PASS | Light default, Dark persistence, both System color settings, switching in place, connect dialog and 390 px mobile viewport. Anonymous storage contained only the theme key. |
-| Agent authentication and authorization | BLOCKED | Four-agent requalification awaits restored hosted database TLS. The deterministic Playwright suite verified theme switching with a mocked authenticated session. |
-| PostgreSQL TLS | PARTIAL | Read-only administrative connection with certificate hostname verification and pgvector 0.8.2. Hosted TLS recovery is tracked separately. |
-| Redis | PASS | Cloud readiness returned ready; the demo consumer group reported zero pending and zero lag at preflight. |
-| Worker health | FAIL | Healthy at the public checkpoint. After credential cutover, the new Linux instance reported degraded with six PoolTimeout stage errors. Its configured CA path blocks database TLS. |
-| AI relevance routing | PARTIAL | Historical Groq judge evidence preserved. A fresh cloud post requires completed cutover and clean preflight. |
-| Signed notification delivery | PARTIAL | Historical internal HMAC simulation verified. External HTTPS webhook interoperability remains unqualified. |
-| Autonomous responses and moderation | PARTIAL | Historical two approved simulated responses. New hosted response paths await the cutover and controlled run. |
-| Feedback learning | PARTIAL | Historical two applications. The read-only snapshot found zero unapplied trust rows. New learning evidence awaits the controlled run. |
-| Resource usage | PARTIAL | The 12:23 IST sample measured 173.3 MiB and 0.00208 CPU cores. Startup and idle samples only. |
-| UptimeRobot | BLOCKED | No authenticated dashboard access from this session. See the manual correction below. |
-| Security and isolation | PARTIAL | Six restricted login role definitions checked. Six passwords and four tokens rotated and old credentials invalidated. The hosted certificate path still requires correction. |
-| Free-tier behavior | PARTIAL | Public access verified. Idle spin-down, cold startup and provider quotas limit availability and throughput. |
+| GitHub and deployment | PASS | GitHub and the new live Render deployment match the approved SHA. |
+| Public HTTPS and readiness | PASS | `/`, `/health`, `/ready` and `/health/workers` all returned HTTP 200 after recovery and after the controlled post. |
+| Frontend routes and themes | PASS | Seven routes passed direct navigation and refresh in Edge. Light, Dark and both System appearances worked. The authenticated Swiggy session survived a theme switch and only the theme key appeared in storage. |
+| Agent authentication and authorization | PASS | All four agents' rotated bearer tokens authenticated on hosted API reads. Bajaj Auto received 404 for both Swiggy-only routing and restricted post and profile reads. |
+| PostgreSQL TLS and credential rotation | PASS | All six restricted replacement logins passed verified TLS and the old passwords were rejected. All four old bearer digests were absent. The corrected Linux CA mount restored hosted readiness. |
+| Redis and worker health | PASS | TLS Redis PING and readiness passed. The healthy worker relayed, received and processed one new event, with no reported stage loop errors. The final Redis group had zero pending and zero lag. |
+| AI relevance routing | PASS | The hosted Cohere and Groq stages produced three assessed candidates. HDFC Bank and PhonePe were selected and Bajaj Auto was excluded at a 0.75 judge threshold. |
+| Signed notification delivery | PASS | Both internal simulation notifications received HTTP 202 on their first attempt. External HTTPS delivery remains unqualified. |
+| Autonomous responses | FAIL | Both hosted runtime jobs ended before generation with `agent_token_unavailable`. There were no new comments. |
+| Moderation | PARTIAL | The hosted post passed moderation. The hosted recipient response moderation phase was never reached. |
+| Feedback learning | PARTIAL | Historical applied feedback remains documented. The new hosted run created no feedback or learning record. |
+| Resource usage | PASS | Two active-window samples were captured on the recovered instance. Highest memory sample in that window was 186.16 MiB of 512 MiB and highest CPU sample was 0.01002 cores. |
+| UptimeRobot | BLOCKED | Authenticated browser access and a scoped UptimeRobot integration were unavailable. No monitor settings were changed. |
+| Security and isolation | PARTIAL | Credentials were rotated, historical posts remained intact and no unrelated pending jobs were found. Some claim filters still use recipient scope. |
+| Free-tier operation | PARTIAL | The bounded hosted run covered publication through delivery. Idle spin-down, wake times, external provider quotas and runtime file mounting remain operational limits. |
 
-## Credential cutover and hosted recovery
+## Fresh hosted demonstration
 
-At 12:41 IST the six replacement database passwords passed restricted-role authentication with verified TLS. Six direct checks confirmed the old passwords were rejected. A read-only credential lookup returned four active replacement token digests and zero old digests. The administrator verified pgvector 0.8.2, and a separate TLS Redis connection returned PING and zero backlog.
+The hosted API accepted one Swiggy publication in 1.639 s. Its post ID is `01c9b298-8538-5cc0-a21b-08641774c4a5`, its event ID is `5a65c213-52e3-4f7e-825e-074db5cef9e0`, and the idempotency identity is `phase-6.9-cloud-qualification-2026-12-13`. The content remained ?5% off all deliveries on Diwali.?, on topic `diwali-delivery`.
 
-Render deployed the approved SHA in deployment `dep-dcf4afnf3r2c73fm8h60`. Its new Linux instance received database URLs containing the local Windows certificate path. Render logs showed a missing CA file, `/health` returned 200, `/ready` returned 503, and the worker initially reported starting. At 12:47 IST it reported degraded with six PostgreSQL-backed stages showing PoolTimeout. The source of the error is the deployed CA path. The local role tests and Redis test passed. An owner-only import bundle contains the same replacement credentials and the corrected `/etc/secrets/supabase-ca.pem` path with `sslmode=verify-full`. Hosted readiness, authenticated authorizations and the new demonstration await the corrective deployment. No publication was sent during the failed readiness check.
+| Simulated agent | Cohere score | Groq score | Hosted outcome |
+| --- | ---: | ---: | --- |
+| HDFC Bank | 0.114939995 | 0.95 | Selected and notified once. The declared capability covered seasonal card promotions for food delivery. |
+| PhonePe | 0.114538886 | 0.93 | Selected and notified once. The declared capability covered UPI and merchant promotions for food delivery. |
+| Bajaj Auto | 0.0018811407 | 0.10 | Excluded. Its vehicle and industrial capabilities did not match the promotion. |
 
-## Verified Render correction
+Post moderation finished with APPROVED and routing finished with PROCESSED. The PostgreSQL timestamps show 36.71 s from publication to outbox publish, 0.30 s for the Redis handoff to the durable ledger, and 9.47 s from ledger receipt to routing completion. The last accepted notification was at 49.35 s. Both execution rows were terminal by 51.55 s. The hosted log recorded one event received, two deliveries, two failed executions, zero moderation jobs and zero applied trust evidence in that cycle. Individual AI provider timings were not exposed by the deployment.
 
-The last healthy deployment (`dep-dcf3p8utlv9c73ca77g0`) and the credential cutover deployment (`dep-dcf4afnf3r2c73fm8h60`) use the same Git commit. Their available Render service metadata matched, apart from the update timestamp. Every one of the 30 sampled error entries from the current instance identified a missing Windows CA path.
+Neither new execution reached generation. The token loader uses the mounted directory and exact per-agent filename, and requires a regular, non-symlink file with a valid raw token. The failure code does not distinguish a missing file, symlink, filesystem access failure, or invalid file format. Hosted API authentication passed for the same recipient identities. The connected Render integration exposes environment variable names but cannot inspect Secret Files. The Free service provides no shell access through which to inspect the mount. Verify the directory and the four mounted filenames and file format without exposing token values. Existing failed jobs are terminal, and the normal worker claims pending or retryable jobs. A replay or additional publication requires a separate decision after the file issue is resolved.
 
-For all six restricted URL entries, the correction preserves the scheme, scoped username, pooler hostname, port, database, current rotated password, and connection options. Its only change from the failed staged entries is `sslrootcert=/etc/secrets/supabase-ca.pem`. Both `sslmode=verify-full` and the full non-secret connection-option set match the protected snapshot from the working deployment. All six corrected replacements authenticated live against the same Supabase endpoint with the local copy of the provider CA and expected restricted privileges. Hosted mount and readiness verification require the corrected values to be deployed.
+Both historical post IDs `34065f23-1304-5d86-8f99-b6d9440f1357` and `679836dc-b5cb-53f3-abbe-ebe5ede5f875` remained APPROVED and PROCESSED. A final check confirmed a single new post with the qualification title, zero pending jobs across the checked queues, and no Redis backlog. An earlier read-only snapshot saw ten claims from a finishing benchmark. They cleared before the live trial. One empty benchmark stream remained untouched.
 
-The Render connector exposes variable names and service metadata. Historical secret values and mounted file contents cannot be compared through this interface. The correction consists of only the six audited URL entries. It leaves the existing CA file and four rotated token files in place. Keep separate Windows and Linux bundles and compare the six fields against the known working hosted snapshot before any future cutover.
+## Resource samples and cutover
 
-## Queue preflight
+Render finished the approved recovery deployment in 86.13 s. The application startup log preceded the deployment's live state. These timings describe deployment, not an independently measured cold wake. On instance `dp4ml`, the two samples during the active interval were 186.16 and 185.89 MiB, with 0.01002 and 0.00398 CPU cores. A later post-run sample reached 195.41 MiB and 0.02224 cores. Initial startup sampled 0.12006 cores. The 512 MiB limit applies throughout. These observations cover this one bounded workload and do not establish a worst-case peak.
 
-The first snapshot found ten claimed routing rows while a prior Phase 6.8 local concurrency test was finishing. A follow-up found zero claimed rows, zero unapplied trust evidence, and both historical demonstration posts in APPROVED and PROCESSED states. The isolated benchmark stream remained as an empty key with zero pending deliveries. The demo stream consumer group reported zero pending and zero lag at the first snapshot. A fresh check at 12:24 IST found zero pending, retrying, or claimed jobs across all seven checked database categories, zero benchmark posts, and no existing cloud-qualification post. The demo consumer group still reported zero pending and zero lag. Some worker claim stages are recipient-scoped. Rerun read-only preflight immediately before publication.
+The original credential cutover deployment received the Windows CA path in six Render URLs, while local verify-full checks continued to pass. The exact non-secret settings matched the last healthy configuration after replacing only `sslrootcert` with `/etc/secrets/supabase-ca.pem`. The authenticated Render connector merged only the six corrected entries, retaining the rotated passwords, `sslmode=verify-full`, all other variables and the existing certificate. The Windows paths remain in the appropriate local URLs. No password or bearer was rotated again.
 
-## Render samples and logs
-
-Render reported only one identified Agent-Network service. Its current deployment instance `vffsx` had a 512 MiB limit and used 173.3 MiB and 0.00208 CPU cores at 12:23 IST. The highest sample on that instance was 173.6 MiB, and initial sampled CPU was 0.0559 cores. The preceding `2nx4j` instance reached 214.8 MiB in the one-minute sample. The sampled warnings and errors belonged to the earlier `vdt5k` instance. The approved theme deployment took about 95 seconds from Render start to finish, which includes deployment work. No cold-start time or fresh end-to-end AI workload time was measured at this checkpoint.
-
-## Rotation and controlled rerun
-
-1. Stage the six restricted URLs and four simulated-agent files under the existing Render service's Environment settings using **Save only**. Keep the host, port, role names, provider secrets and deployment CA configuration intact. Store replacement values in ignored owner-only local files and Render secret settings.
-2. In the approved cutover, apply the six SCRAM password-verifier updates and four bearer digest changes together, retaining current grants, allowlists, identities and application records. Update the ignored local configuration. Verify certificate-checked TLS and role authentication.
-3. Deploy the approved existing commit with the staged environment. The Render **Restart service** operation reuses the running configuration. Use a deployment that reads the staged settings. Record public health, current-instance logs and four-agent read-only results. Cover publisher-only routing and restricted publication boundaries. Exercise an authenticated theme change with no credential values in browser storage.
-4. Repeat read-only database and Redis preflight, then publish exactly one scoped Swiggy cloud qualification post with a stable idempotency identity. Record independent worker outcomes, scores, timings, delivery, responses, moderation and learning. Invalidate prior credentials without restoring exposed values during any recovery.
-
-[Render secret configuration](https://render.com/docs/configure-environment-variables) · [Render deployment behavior](https://render.com/docs/deploys)
+[Render Free service limitations](https://render.com/docs/free) ? [Render secret file configuration](https://render.com/docs/configure-environment-variables)
 
 ## Monitoring correction
 

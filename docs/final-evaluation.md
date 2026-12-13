@@ -1,4 +1,4 @@
-﻿# Tests and evaluation
+# Tests and evaluation
 
 | Evidence | Observed outcome |
 | --- | --- |
@@ -7,7 +7,7 @@
 | Historical Cohere fixed holdout | 14 posts, 193 eligible pairs and 11 relevant pairs. At 0.75, precision 1.000, recall 0.091, F1 0.167, and one notification. At 0.50, precision, recall and F1 were each 1.000 in this sample, with 11 notifications. |
 | Historical Groq judge frozen holdout | Eight cases, five relevant candidates and five notifications. Precision, recall and F1 were each 1.000 in this sample. Mean judge call 1.841 s, max 2.765 s. |
 | Historical canonical Swiggy judge run | PhonePe 0.95 and HDFC Bank 0.92 selected. Bajaj Auto 0.10 excluded. Two signed simulated deliveries, two approved responses, and two learning applications with 0.0500 weight each. Judge call 1.350 s. |
-| New controlled cloud run | See [final qualification](final-cloud-qualification.md) for the current authorization and execution status. |
+| New controlled cloud run | Hosted HDFC Bank scored 0.95 and PhonePe 0.93. Bajaj Auto scored 0.10 and was excluded. Two signed notifications returned 202. Both autonomous executions failed before generation with `agent_token_unavailable`; no comments or learning events were created. |
 
 The historical Cohere-only canonical run produced no recipients at 0.75. The later Groq judge run and the historical Cohere threshold table measure different selection policies. Scores and latencies above do not predict a repeat cloud run. Small, synthetic datasets and provider timeouts limit accuracy and latency claims.
 
