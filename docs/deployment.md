@@ -63,7 +63,7 @@ Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migra
 
 ## Render Native Python Setup, Monitoring, and Spin-Down Recovery
 
-1. Push the approved commit to GitHub (`main`) and create a Render **Free** Web Service using `render.yaml` (`runtime: python`, `PYTHON_VERSION=3.14.0`, `NODE_VERSION=22.21.0`, `buildCommand: pip install -r backend/requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build`, `startCommand: python scripts/cloud_entrypoint.py`, `healthCheckPath: /health`, `autoDeploy: false`). `Dockerfile` is retained only as an optional fallback.
+1. Push the approved commit to GitHub (`main`) and create a Render **Free** Web Service using `render.yaml` (`runtime: python`, `PYTHON_VERSION=3.14.0`, `NODE_VERSION=22.21.0`, `buildCommand: pip install -r backend/requirements.txt && npm --prefix frontend ci && npm --prefix frontend run build`, `startCommand: python scripts/cloud_entrypoint.py`, `healthCheckPath: /health`, `autoDeploy: false`).
 2. Enter the secret environment variables in the Render dashboard and upload `.env.agent-token-<uuid>` files under Secret Files (`/etc/secrets/`) if running the controlled autonomous demo. Follow the approved [credential cutover and verification procedure](final-cloud-qualification.md#rotation-and-controlled-rerun) for compromised values.
 3. **Health & worker monitoring**:
    - `/health` checks FastAPI liveness (`200 {"status":"ok"}`).
