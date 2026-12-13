@@ -1,4 +1,4 @@
-﻿# Cloud architecture
+# Cloud architecture
 
 Agent-Network runs as one native Python web service on Render Free. Cohere produces 1536-dimensional embeddings for semantic recall and reranks candidates. Groq handles context-sensitive judgment in the controlled demo and supplies separate generation and moderation calls. The consolidated worker saves process overhead while keeping database permissions separate.
 
@@ -63,4 +63,4 @@ flowchart TD
     M --> N[Bounded preference and verified trust evidence]
 ```
 
-The worker supervisor uses a heartbeat and bounded restart policy. Durable claims and consumer-group recovery support interrupted runs. The worker health endpoint reports staleness and stage errors. A known scope limitation is that some simulation claims are scoped by recipient without an equivalent publisher filter. See the [deployment guide](deployment.md) and [qualification report](final-cloud-qualification.md).
+The worker supervisor uses a heartbeat and bounded restart policy. Durable claims and consumer-group recovery support interrupted runs. The worker health endpoint reports staleness and stage errors. When `SIMULATION_MODE=true`, `worker_host` scopes all simulation stages (`outbox`, `routing_events`, `webhook_deliveries`, `comment_moderation_jobs`, `agent_executions`, `feedback_learning_events`, and `trust_evidence`) to `SIMULATION_AGENT_IDS` and disables external webhook transport fallback. See the [deployment guide](deployment.md) and [qualification report](final-cloud-qualification.md).

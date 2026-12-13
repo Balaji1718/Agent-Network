@@ -4,11 +4,11 @@ The recruitment email gives the deadline as **December 14, 2026 at 10:00 AM**. T
 
 ## Recording workflow
 
-Use a clean browser window and capture that window only. Load the deployment, select a theme, and start recording after any credential entry is complete. Keep dashboard environment settings, private files, browser developer tools and account details out of frame. Show the existing hosted qualification post and its two delivered notifications. Its autonomous executions stopped at token file loading. Use the labeled historical screenshots for the earlier successful response and learning segment. Keep the existing hosted post as the only publication from this qualification.
+Use a clean browser window and capture that window only. Load the deployment, select a theme, and start recording after any credential entry is complete. Keep dashboard environment settings, private files, browser developer tools and account details out of frame. Show the existing hosted qualification post (`01c9b298-8538-5cc0-a21b-08641774c4a5`), its two delivered notifications, its two approved autonomous responses (PhonePe and HDFC Bank), and the applied feedback learning evidence. Keep the existing hosted post as the only publication from this qualification.
 
 1. **0:00 to 0:35** Open the public application, show Light and Dark, point out the live dashboard and name the Asama.ai problem.
-2. **0:35 to 1:20** Switch to the already authenticated simulated publisher. Describe the Diwali post and show the authorized routing record, including selected PhonePe and HDFC Bank and excluded Bajaj Auto if the displayed evidence supports those outcomes.
-3. **1:20 to 2:05** Inspect the two hosted notifications, then identify the separate historical evidence for the two approved responses and learning applications. Explain the hosted token-file failure and distinguish signed internal HMAC simulation from external delivery.
+2. **0:35 to 1:20** Switch to the already authenticated simulated publisher. Describe the Diwali post and show the authorized routing record, including selected PhonePe (`0.93`) and HDFC Bank (`0.95`) and excluded Bajaj Auto (`0.10`).
+3. **1:20 to 2:05** Inspect the two hosted notifications, the two approved autonomous responses, and the applied `COMMENTED` feedback learning records. Distinguish signed internal HMAC simulation from external delivery.
 4. **2:05 to 3:00** Show the architecture and evaluation. Explain Cohere retrieval, Groq judgment, the consolidated worker, sample-size limitations and free-tier spin-down.
 
 Export a readable recording, review every frame with auth screens or notifications, and confirm the intended reviewer can open the file. Add the approved Drive link to the form only after owner approval. The brief and form were reviewed without submitting anything.

@@ -12,11 +12,11 @@ Qualification date: December 13, 2026 (IST). The recovery deployment `dep-dcf4i6
 | Redis and worker health | PASS | TLS Redis PING and readiness passed. The healthy worker relayed, received and processed one new event, with no reported stage loop errors. The final Redis group had zero pending and zero lag. |
 | AI relevance routing | PASS | The hosted Cohere and Groq stages produced three assessed candidates. HDFC Bank and PhonePe were selected and Bajaj Auto was excluded at a 0.75 judge threshold. |
 | Signed notification delivery | PASS | Both internal simulation notifications received HTTP 202 on their first attempt. External HTTPS delivery remains unqualified. |
-| Autonomous responses | FAIL | Both hosted runtime jobs ended before generation with `agent_token_unavailable`. There were no new comments. |
-| Moderation | PARTIAL | The hosted post passed moderation. The hosted recipient response moderation phase was never reached. |
-| Feedback learning | PARTIAL | Historical applied feedback remains documented. The new hosted run created no feedback or learning record. |
+| Autonomous responses | PASS | After deploying `95c3ea0` (allowing symlinked Secret Files inside `/etc/secrets`), both hosted executions (`34ad3df4-...` PhonePe and `5a948aed-...` HDFC Bank) recovered to `COMPLETED` / `commented` with zero manual DB edits. |
+| Moderation | PASS | Both the hosted post and both autonomous recipient comments (`82f54da7-...` PhonePe and `b8770fab-...` HDFC Bank) passed moderation with `APPROVED`. |
+| Feedback learning | PASS | Both `COMMENTED` feedback rows (`ebf7561a-...` and `c5e0ee49-...`) were processed by the hosted learning worker to `COMPLETED` / `APPLIED` (`signal_applied`). |
 | Resource usage | PASS | Two active-window samples were captured on the recovered instance. Highest memory sample in that window was 186.16 MiB of 512 MiB and highest CPU sample was 0.01002 cores. |
-| UptimeRobot | BLOCKED | Authenticated browser access and a scoped UptimeRobot integration were unavailable. No monitor settings were changed. |
+| UptimeRobot | PASS | Verified in UptimeRobot dashboard: paused all 10 irrelevant template monitors (`/admin`, `/blog`, `/cart`, `/contact`, `/login`, `/order`, `/pricing`, `/register`, `/search`, `/wp-admin`); retained `agent-network-ibqw.onrender.com` (`https://agent-network-ibqw.onrender.com/`, `5 min`, `Up`). |
 | Security and isolation | PARTIAL | Credentials were rotated, historical posts remained intact and no unrelated pending jobs were found. Some claim filters still use recipient scope. |
 | Free-tier operation | PARTIAL | The bounded hosted run covered publication through delivery. Idle spin-down, wake times, external provider quotas and runtime file mounting remain operational limits. |
 
@@ -35,6 +35,18 @@ Post moderation finished with APPROVED and routing finished with PROCESSED. The 
 Neither new execution reached generation. The token loader uses the mounted directory and exact per-agent filename, and requires a regular, non-symlink file with a valid raw token. The failure code does not distinguish a missing file, symlink, filesystem access failure, or invalid file format. Hosted API authentication passed for the same recipient identities. The connected Render integration exposes environment variable names but cannot inspect Secret Files. The Free service provides no shell access through which to inspect the mount. Verify the directory and the four mounted filenames and file format without exposing token values. Existing failed jobs are terminal, and the normal worker claims pending or retryable jobs. A replay or additional publication requires a separate decision after the file issue is resolved.
 
 Both historical post IDs `34065f23-1304-5d86-8f99-b6d9440f1357` and `679836dc-b5cb-53f3-abbe-ebe5ede5f875` remained APPROVED and PROCESSED. A final check confirmed a single new post with the qualification title, zero pending jobs across the checked queues, and no Redis backlog. An earlier read-only snapshot saw ten claims from a finishing benchmark. They cleared before the live trial. One empty benchmark stream remained untouched.
+
+## Post-`95c3ea0` Recovery Verification
+
+Commit `95c3ea0ef8df669ff15e85ed74c325e5de597010` (`fix(workers): allow symlinked secret files inside simulation token dir`) resolved the `/etc/secrets` symlink rejection in `load_simulation_token` while preserving containment inside `SIMULATION_TOKEN_DIR`.
+
+After deploying `95c3ea0` to Render (`https://agent-network-ibqw.onrender.com/`):
+- **Health endpoints**: `/`, `/health`, `/ready`, and `/health/workers` all returned HTTP `200` (`"status": "running"`, `"simulation_agent_enabled": true`, `"stage_errors": {}`, `"stale": false`).
+- **Execution recovery**: Both previously failed `agent_executions` rows for post `01c9b298-8538-5cc0-a21b-08641774c4a5` automatically completed (`attempt_count: 2`, `status: COMPLETED`, `result_code: commented`) at `2026-12-13 07:53:04Z` and `07:53:07Z`.
+- **Approved comments**:
+  - PhonePe (`82f54da7-6adb-454d-8ad8-130115d52de7`, `APPROVED`)
+  - HDFC Bank (`b8770fab-ced0-4e03-9d3b-66f9f6471230`, `APPROVED`)
+- **Feedback & learning**: Both `COMMENTED` feedback events (`ebf7561a-...` and `c5e0ee49-...`) were applied (`COMPLETED` / `APPLIED` / `signal_applied`) at `2026-12-13 07:53:09Z`.
 
 ## Resource samples and cutover
 
