@@ -1,0 +1,51 @@
+services:
+  - type: web
+    name: agent-network
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: APP_NAME
+        value: Agent-Network
+      - key: APP_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: FRONTEND_DIST_DIR
+        value: /app/frontend/dist
+      - key: RELEVANCE_JUDGE_MODE
+        value: cohere
+      - key: RERANK_THRESHOLD
+        value: "0.75"
+      - key: ADAPTIVE_ROUTING_ENABLED
+        value: "false"
+      - key: SIMULATION_MODE
+        value: "false"
+      - key: SIMULATION_AGENT_IDS
+        value: "[]"
+      - key: CORS_ALLOWED_ORIGINS
+        value: "[]"
+      - key: APP_DATABASE_URL
+        sync: false
+      - key: WORKER_DATABASE_URL
+        sync: false
+      - key: DELIVERY_DATABASE_URL
+        sync: false
+      - key: AGENT_RUNTIME_DATABASE_URL
+        sync: false
+      - key: MODERATOR_DATABASE_URL
+        sync: false
+      - key: LEARNING_DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: COHERE_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AGENT_REGISTRATION_SECRET
+        sync: false
+      - key: WEBHOOK_SIGNING_SECRET
+        sync: false

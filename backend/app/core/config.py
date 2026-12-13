@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     learning_max_adaptive_contribution: float = Field(default=0.20, ge=0, le=0.20)
     rerank_threshold: float = Field(default=0.75, ge=0, le=1)
     max_routing_recipients: int = Field(default=5, ge=1, le=20)
+    serve_frontend: bool = False
+    frontend_dist_dir: Path | None = None
+    worker_status_file: Path | None = None
     redis_url: SecretStr | None = None
     cohere_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None

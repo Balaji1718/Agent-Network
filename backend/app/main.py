@@ -1,6 +1,7 @@
 from contextlib import ExitStack, asynccontextmanager
 import json
 import logging
+from pathlib import Path
 from time import perf_counter
 from threading import Lock
 
@@ -9,7 +10,7 @@ import psycopg
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from psycopg_pool import PoolTimeout, TooManyRequests
 from redis.exceptions import RedisError
 from starlette.exceptions import HTTPException
@@ -146,6 +147,47 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except TimeoutError:
             raise unavailable() from None
         return {"status": "ready"}
+
+    @application.get("/health/workers", tags=["operations"])
+    def worker_health() -> dict[str, object]:
+        status_path = config.worker_status_file
+        if status_path is None or not status_path.is_file():
+            return {"status": "not_configured"}
+        try:
+            data = json.loads(status_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"status": "unavailable"}
+        if not isinstance(data, dict):
+            return {"status": "unavailable"}
+        return data
+
+    if config.serve_frontend:
+        dist_dir = (
+            config.frontend_dist_dir
+            if config.frontend_dist_dir is not None
+            else Path(__file__).resolve().parents[2] / "frontend" / "dist"
+        ).resolve()
+        index_file = (dist_dir / "index.html").resolve()
+        if not index_file.is_file() or not index_file.is_relative_to(dist_dir):
+            raise RuntimeError("SERVE_FRONTEND=true requires a built frontend dist/index.html.")
+
+        @application.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+        def serve_spa(full_path: str):
+            normalized = full_path.lstrip("/")
+            if (
+                normalized == "api"
+                or normalized.startswith("api/")
+                or normalized in {"health", "ready", "docs", "redoc", "openapi.json"}
+            ):
+                raise HTTPException(status_code=404)
+            if normalized:
+                parts = Path(normalized).parts
+                if any(part.startswith(".") or part == ".." for part in parts):
+                    raise HTTPException(status_code=404)
+                candidate = (dist_dir / normalized).resolve()
+                if candidate.is_relative_to(dist_dir) and candidate.is_file():
+                    return FileResponse(candidate)
+            return FileResponse(index_file)
 
     return application
 

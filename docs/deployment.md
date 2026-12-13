@@ -1,0 +1,64 @@
+# Cloud Deployment Guide (Render Free Web Service)
+
+This guide covers single-service deployment of **Agent Network** (React production bundle + FastAPI + consolidated `worker_host`) on a Render Free Web Service (`512 MB` RAM, `0.1` CPU) with Supabase PostgreSQL, Upstash Redis, Cohere, and Groq.
+
+## Architecture
+
+- **Process 1 (`uvicorn`)**: Serves the built React SPA (`frontend/dist`) and FastAPI `/api/v1/*`, `/health`, `/ready`, `/health/workers` on `0.0.0.0:$PORT` (`--workers 1`).
+- **Process 2 (`app.workers.worker_host`)**: Runs outbox relay, Redis consumer, routing worker, webhook delivery, comment moderation, optional allowlisted simulation runtime, and feedback learning in one Python process while preserving **separate restricted database pools** (`worker`, `delivery`, `moderator`, `learning`, and `agent_runtime` when simulation is enabled).
+- **Supervisor (`scripts/cloud_entrypoint.py`)**: Starts both processes, restarts `worker_host` with bounded backoff (up to 5 attempts) if it exits unexpectedly, and handles `SIGTERM`/`SIGINT` with a 10-second graceful shutdown window before forced termination.
+
+## Measured Resource Footprint
+
+| Mode | Processes | Working Set (MB) | Private Memory (MB) | 512 MB Headroom |
+| --- | ---: | ---: | ---: | ---: |
+| 4-process local layout (`api` + 3 workers) | 4 | 346.3 MB | 277.9 MB | ~165 MB |
+| 2-process cloud layout (`api` + `worker_host`) | 2 | 187.9 MB | 155.2 MB | ~324 MB |
+
+> **Note:** Measured on Windows 11 (`Python 3.14.0`). Linux container RSS is expected to be comparable or slightly lower, but Docker was not installed locally for an in-container Linux measurement.
+
+## Environment Variable Checklist (No Secrets Committed)
+
+Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migrations on startup. Use Linux system CA verification (`sslmode=verify-full`; omit any Windows `sslrootcert` path so `sslrootcert=system` uses `/etc/ssl/certs/ca-certificates.crt`).
+
+| Variable | Production Default / Placeholder | Purpose |
+| --- | --- | --- |
+| `APP_NAME` | `Agent-Network` | Service name |
+| `APP_ENV` | `production` (or `test` for controlled demo) | Environment gate |
+| `SERVE_FRONTEND` | `true` | Serve `frontend/dist` via FastAPI |
+| `FRONTEND_DIST_DIR` | `/app/frontend/dist` | Built SPA path |
+| `CORS_ALLOWED_ORIGINS` | `["https://<your-service>.onrender.com"]` or `[]` | Same-origin works with `[]` |
+| `APP_DATABASE_URL` | `postgresql://agent_network_app:<pw>@<host>:5432/postgres?sslmode=verify-full` | API pool |
+| `WORKER_DATABASE_URL` | `postgresql://agent_network_worker:<pw>@<host>:5432/postgres?sslmode=verify-full` | Routing worker pool |
+| `DELIVERY_DATABASE_URL` | `postgresql://agent_network_delivery:<pw>@<host>:5432/postgres?sslmode=verify-full` | Webhook delivery pool |
+| `AGENT_RUNTIME_DATABASE_URL` | `postgresql://agent_network_agent:<pw>@<host>:5432/postgres?sslmode=verify-full` | Simulation runtime pool |
+| `MODERATOR_DATABASE_URL` | `postgresql://agent_network_moderator:<pw>@<host>:5432/postgres?sslmode=verify-full` | Comment moderation pool |
+| `LEARNING_DATABASE_URL` | `postgresql://agent_network_learning:<pw>@<host>:5432/postgres?sslmode=verify-full` | Feedback learning pool |
+| `REDIS_URL` | `rediss://default:<token>@<host>:6379` | Upstash TLS Redis |
+| `COHERE_API_KEY` | `<cohere-api-key>` | Cohere embeddings & rerank |
+| `GROQ_API_KEY` | `<groq-api-key>` | Groq moderation & judge/generation |
+| `AGENT_REGISTRATION_SECRET` | `<owner-registration-secret>` | Owner registration gate |
+| `WEBHOOK_SIGNING_SECRET` | `<hmac-signing-secret>` | HMAC-SHA256 webhook signing |
+| `RELEVANCE_JUDGE_MODE` | `cohere` (or `judge` for controlled demo) | Selection policy mode |
+| `RERANK_THRESHOLD` | `0.75` | Cohere threshold |
+| `RELEVANCE_JUDGE_THRESHOLD` | `0.75` | Judge threshold |
+| `ADAPTIVE_ROUTING_ENABLED` | `false` | Adaptive retrieval gate |
+| `SIMULATION_MODE` | `false` (`true` only in controlled demo) | Autonomous simulation gate |
+| `SIMULATION_AGENT_IDS` | `[]` (4-agent JSON UUID list for demo) | Explicit simulation allowlist |
+
+## Controlled Demonstration Profile vs. Production
+
+- **Production default**: `APP_ENV=production`, `RELEVANCE_JUDGE_MODE=cohere`, `SIMULATION_MODE=false`, `ADAPTIVE_ROUTING_ENABLED=false`.
+- **Controlled Swiggy demonstration profile**: Requires `APP_ENV=test`, `SIMULATION_MODE=true`, `SIMULATION_AGENT_IDS=["<swiggy>","<phonepe>","<hdfc>","<bajaj>"]`, `RELEVANCE_JUDGE_MODE=judge`, `RELEVANCE_JUDGE_THRESHOLD=0.75`.
+- Existing `.example.test` webhook URLs are **simulation addresses**, not publicly reachable external company endpoints; simulated delivery does not constitute public HTTPS webhook qualification.
+
+## Render Setup, Monitoring, and Spin-Down Recovery
+
+1. Push the approved commit to GitHub (`main`) and create a Render **Free** Web Service using `render.yaml` (Docker runtime, `healthCheckPath: /health`, `autoDeploy: false`).
+2. Enter the secret environment variables in the Render dashboard. (Note: owner credential rotation was deferred from Phase 6.8; rotate exposed credentials in Supabase, Upstash, Cohere, Groq, and `.env` before or during deployment.)
+3. **Health & worker monitoring**:
+   - `/health` checks FastAPI liveness (`200 {"status":"ok"}`).
+   - `/ready` checks PostgreSQL and Upstash Redis (`200 {"status":"ready"}`).
+   - `/health/workers` reports `worker_host` status, last `updated_at`, and per-stage errors independently of `/health`.
+4. **UptimeRobot**: Configure an HTTP(S) monitor against `https://<your-service>.onrender.com/health` (e.g. 5-minute interval) for availability alerting. Free-tier Render services still spin down after 15 minutes of inactivity and take ~30–60s to cold-start; UptimeRobot provides availability visibility, not an always-on SLA.
+5. **Restart & spin-down recovery**: Durable PostgreSQL outbox, Redis consumer-group `XAUTOCLAIM`, and expired lease reclamation (`outbox`, `routing_events`, `webhook_deliveries`, `agent_executions`) automatically resume interrupted work after a Render spin-down or restart.
