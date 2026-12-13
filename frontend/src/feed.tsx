@@ -109,7 +109,8 @@ export function Comments({ post, allowSubmit = false, tint = false }: { post: Po
     <ErrorBox error={data.error} retry={data.refresh}/>{data.loading && !data.data && <Loading/>}
     {data.data?.items.length === 0 && <Empty title="No visible responses" text="Approved responses appear here when a recipient posts a comment."/>}
     {data.data?.items.map(comment => <article className="entry" key={comment.id}><div className="inline">
-      <strong>{comment.author_agent_id === session?.profile.id ? session.profile.company_name : comment.author_agent_id}</strong>
+      <strong>{comment.author_company_name ?? (comment.author_agent_id === session?.profile.id ? session.profile.company_name : comment.author_agent_id)}</strong>
+      {comment.author_company_name && <code className="muted" title="Agent UUID">{comment.author_agent_id}</code>}
       {comment.autonomous && <Badge value="AUTONOMOUS"/>}<Badge value={comment.moderation_status}/></div>
       <small>{when(comment.created_at)}</small><p>{comment.content}</p></article>)}
     <Pager offset={offset} next={data.data?.next_offset} onChange={setOffset}/>

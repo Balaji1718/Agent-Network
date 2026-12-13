@@ -70,7 +70,7 @@ def restricted_pool(
         raise ApplicationDatabaseError(f"{setting} must use the restricted role and verify-full TLS.")
     return ConnectionPool(
         dsn, open=False, name=role, min_size=min_size, max_size=max_size, max_waiting=16,
-        timeout=timeout, reconnect_timeout=20, configure=partial(configure_connection, role=role),
+        timeout=timeout, reconnect_timeout=20, max_idle=120, configure=partial(configure_connection, role=role),
         kwargs={
             "row_factory": dict_row, "connect_timeout": 10, "sslmode": "verify-full",
             "sslrootcert": options.get("sslrootcert", "system"),

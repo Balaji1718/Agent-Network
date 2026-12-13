@@ -72,29 +72,32 @@ def main() -> int:
 
             interval = min(settings.worker_poll_seconds, settings.delivery_poll_seconds)
             while not stopped.is_set():
-                delivered = delivery.run_once() if delivery is not None else []
-                moderated = moderator.run_once() if moderator is not None else []
-                executed = agent.run_once() if agent is not None else []
+                delivered, moderated, executed = [], [], []
+                unavailable = False
+                try:
+                    delivered = delivery.run_once() if delivery is not None else []
+                    moderated = moderator.run_once() if moderator is not None else []
+                    executed = agent.run_once() if agent is not None else []
+                except (psycopg.Error, PoolTimeout, RedisError):
+                    unavailable = True
                 active = bool(delivered or moderated or executed)
-                if active or args.once:
+                if active or args.once or unavailable:
                     providers_calls = providers.calls if "agent" in selected or "moderator" in selected else {}
                     print(json.dumps({
                         "delivered": [result.outcome for result in delivered],
                         "moderated": [result.outcome for result in moderated],
                         "agent_executions": [result.get("outcome") for result in executed],
                         "provider_attempts": providers_calls,
+                        "dependency_unavailable": unavailable,
                     }), flush=True)
                 if args.once:
-                    return 0
+                    return int(unavailable)
                 interval = min(settings.worker_poll_seconds, settings.delivery_poll_seconds) if active else min(
                     settings.worker_idle_max_seconds, interval * 2,
                 )
                 stopped.wait(interval)
     except (ApplicationDatabaseError, ValueError):
         print("Autonomy worker configuration is missing or invalid.")
-        return 1
-    except (psycopg.Error, PoolTimeout, RedisError):
-        print("Autonomy worker dependency is unavailable; active leases will recover after expiry.")
         return 1
     return 0
 

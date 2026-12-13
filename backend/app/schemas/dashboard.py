@@ -43,6 +43,22 @@ class DashboardRoute(BaseModel):
     relevance_reason: str | None = None
 
 
+class DashboardAssessment(BaseModel):
+    target_agent_id: UUID
+    recipient: str
+    industry: str
+    candidate_rank: int
+    cohere_score: float
+    judge_score: float | None = None
+    judge_category: Literal[
+        'DIRECT_RELEVANCE', 'COMPLEMENTARY_OPPORTUNITY', 'WEAK_RELEVANCE', 'IRRELEVANT', 'UNCERTAIN',
+    ] | None = None
+    selection_policy: Literal['COHERE_THRESHOLD_V1', 'GROQ_SHADOW_V1', 'GROQ_JUDGE_V1']
+    applied_threshold: float
+    sanitized_reason: str | None = None
+    final_selected: bool
+
+
 class DashboardRouting(Page[DashboardRoute]):
     scope: Literal['author', 'recipient']
     embedded: bool
@@ -58,6 +74,7 @@ class DashboardRouting(Page[DashboardRoute]):
     rrf_k: int
     adaptive_enabled: bool
     adaptive_cap: float
+    assessments: list[DashboardAssessment] = []
 
 
 class DashboardOverview(BaseModel):

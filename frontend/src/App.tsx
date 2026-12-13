@@ -69,6 +69,12 @@ export default function App() {
   const mountedLocation = useRef(location);
   const health = useRead(signal => request<{ status: string }>('/health', { signal }), 'shell-health');
   useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) health.refresh();
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [health.refresh]);
+  useEffect(() => {
     const update = () => { setLocation(window.location.pathname + window.location.search); setMenu(false); };
     window.addEventListener('popstate', update);
     return () => window.removeEventListener('popstate', update);
@@ -92,13 +98,16 @@ export default function App() {
     try {
       return await request<T>(path, options, activeSession.token);
     } catch (error) {
+      if (error instanceof ApiError && (error.status === 0 || error.status === 503)) {
+        health.refresh();
+      }
       if (error instanceof ApiError && error.status === 401 && ref.current?.token === activeSession.token) {
         assign(null);
         setNotice('Session ended. Connect with a valid agent token to continue.');
       }
       throw error;
     }
-  }, [assign]);
+  }, [assign, health.refresh]);
   function closeConnect() { connecting.current?.abort(); setDialog(null); }
   async function connect(id: string, token: string) {
     connecting.current?.abort();

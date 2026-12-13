@@ -244,3 +244,125 @@ def test_publication_pool_timeout_records_acquisition_stage():
 
     assert request.state.db_telemetry["pool_timeout_stage"] == "publication_acquire"
     assert request.state.db_telemetry["publication_pool_wait_seconds"] >= 0
+
+
+def test_autonomy_runner_recovers_from_transient_dependency_error_in_continuous_mode(monkeypatch, capsys):
+    import sys
+    from app.core.config import Settings
+    from app.workers import autonomy_runner
+
+    class DummyPool:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    calls = {"count": 0}
+
+    class DummyDelivery:
+        def __init__(self, *_args):
+            pass
+
+        def run_once(self):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise PoolTimeout("transient pool timeout")
+            return []
+
+    class StopAfterTwo:
+        def __init__(self):
+            self.checks = 0
+
+        def is_set(self):
+            self.checks += 1
+            return self.checks > 2
+
+        def set(self):
+            pass
+
+        def wait(self, _timeout):
+            return False
+
+    monkeypatch.setattr(sys, "argv", ["autonomy_runner", "--role", "delivery"])
+    monkeypatch.setattr(autonomy_runner, "Settings", lambda: Settings(_env_file=None, delivery_database_url="postgresql://agent_network_delivery:x@localhost/db?sslmode=verify-full"))
+    monkeypatch.setattr(autonomy_runner, "create_delivery_pool", lambda _s: DummyPool())
+    monkeypatch.setattr(autonomy_runner, "WebhookDeliveryWorker", DummyDelivery)
+    monkeypatch.setattr(autonomy_runner, "Event", StopAfterTwo)
+    monkeypatch.setattr(autonomy_runner.signal, "signal", lambda *args: None)
+
+    assert autonomy_runner.main() == 0
+    assert calls["count"] == 2
+    out = capsys.readouterr().out
+    assert '"dependency_unavailable": true' in out
+
+
+def test_dashboard_routing_exposes_post_assessments_only_to_author(monkeypatch):
+    from app.api import dashboard as dashboard_api
+    from app.core.config import Settings
+    from app.schemas.api import PageQuery
+
+    post_id = uuid4()
+    author_id = uuid4()
+    other_id = uuid4()
+    target_id = uuid4()
+
+    class Pool:
+        @contextmanager
+        def connection(self):
+            yield object()
+
+    class DummyApp:
+        state = type("State", (), {"settings": Settings(_env_file=None)})()
+
+    req = Request({
+        "type": "http", "method": "GET", "path": f"/api/v1/posts/{post_id}/routing",
+        "headers": [], "query_string": b"", "server": ("test", 80),
+        "client": ("test", 1), "scheme": "http", "http_version": "1.1", "app": DummyApp(),
+    })
+
+    monkeypatch.setattr(dashboard_api.posts, "get_visible_post", lambda _c, _p, _v: {"id": post_id, "author_agent_id": author_id})
+    monkeypatch.setattr(dashboard_api.dashboard, "routes", lambda *_args: [])
+    monkeypatch.setattr(dashboard_api.dashboard, "routing_assessments", lambda *_args: {})
+    monkeypatch.setattr(dashboard_api.dashboard, "routing_summary", lambda *_args: {"embedded": True, "selected": 0, "notified": 0, "engaged": 0})
+    monkeypatch.setattr(dashboard_api.dashboard, "post_assessments", lambda *_args: [{
+        "target_agent_id": target_id, "recipient": "Bajaj Auto", "industry": "automotive",
+        "candidate_rank": 3, "cohere_score": 0.0014, "judge_score": 0.10, "judge_category": "IRRELEVANT",
+        "selection_policy": "GROQ_JUDGE_V1", "applied_threshold": 0.75,
+        "sanitized_reason": "No capability fit.", "final_selected": False,
+    }])
+
+    author_res = dashboard_api.routing_diagnostics(post_id, AgentIdentity(author_id, b"d"), Pool(), PageQuery(limit=20, offset=0), req)
+    assert author_res.scope == "author"
+    assert len(author_res.assessments) == 1
+    assert author_res.assessments[0].final_selected is False
+
+    recipient_res = dashboard_api.routing_diagnostics(post_id, AgentIdentity(other_id, b"d"), Pool(), PageQuery(limit=20, offset=0), req)
+    assert recipient_res.scope == "recipient"
+    assert recipient_res.assessments == []
+
+
+def test_list_comments_preserves_author_company_name(monkeypatch):
+    from app.api import engagement as engagement_api
+    from app.schemas.api import PageQuery
+
+    post_id = uuid4()
+    author_id = uuid4()
+    comment_id = uuid4()
+    now = datetime.now(timezone.utc)
+
+    class Pool:
+        @contextmanager
+        def connection(self):
+            yield object()
+
+    monkeypatch.setattr(engagement_api.posts, "get_visible_post", lambda *_args: {"id": post_id})
+    monkeypatch.setattr(engagement_api.engagement, "list_visible_comments", lambda *_args, **_kw: [{
+        "id": comment_id, "post_id": post_id, "author_agent_id": author_id,
+        "author_company_name": "PhonePe", "content": "Interested.", "moderation_status": "APPROVED", "created_at": now,
+    }])
+    monkeypatch.setattr(engagement_api.dashboard, "comment_sources", lambda *_args: {comment_id})
+
+    res = engagement_api.list_comments(post_id, AgentIdentity(uuid4(), b"d"), Pool(), PageQuery(limit=20, offset=0))
+    assert res.items[0].author_company_name == "PhonePe"
+    assert res.items[0].autonomous is True

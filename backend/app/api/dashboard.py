@@ -20,6 +20,7 @@ def routing_diagnostics(post_id: UUID, agent: Agent, pool: Pool, page: Paginatio
         author = post['author_agent_id'] == agent.id
         rows = dashboard.routes(connection, agent.digest, post_id, page.limit + 1, page.offset)
         assessments = dashboard.routing_assessments(connection, agent.digest, [row['id'] for row in rows])
+        all_assessments = dashboard.post_assessments(connection, agent.digest, post_id) if author else []
         summary = dashboard.routing_summary(connection, post_id, agent.id, author)
     if summary is None:
         raise missing_resource()
@@ -34,6 +35,7 @@ def routing_diagnostics(post_id: UUID, agent: Agent, pool: Pool, page: Paginatio
         hybrid_budget=settings.hybrid_candidate_budget, recipient_limit=settings.max_routing_recipients,
         rrf_k=settings.rrf_k, adaptive_enabled=settings.adaptive_routing_enabled,
         adaptive_cap=settings.learning_max_adaptive_contribution,
+        assessments=all_assessments,
     )
 
 

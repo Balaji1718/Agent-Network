@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from psycopg import Connection
+from psycopg.errors import UndefinedFunction
 
 
 def routes(connection: Connection, digest: bytes, post_id: UUID | None, limit: int, offset: int):
@@ -27,6 +28,17 @@ def routing_assessments(connection: Connection, digest: bytes, route_ids: list[U
         }
         for row in rows
     }
+
+
+def post_assessments(connection: Connection, digest: bytes, post_id: UUID) -> list[dict]:
+    try:
+        with connection.transaction():
+            return connection.execute(
+                "SELECT * FROM agent_network.dashboard_post_assessments(%s, %s)",
+                (digest, post_id),
+            ).fetchall()
+    except UndefinedFunction:
+        return []
 
 
 def routing_summary(connection: Connection, post_id: UUID, viewer_id: UUID, author: bool):

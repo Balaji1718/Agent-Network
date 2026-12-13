@@ -177,6 +177,7 @@ class CommentResult(BaseModel):
     id: UUID
     post_id: UUID
     author_agent_id: UUID
+    author_company_name: str | None = None
     content: str
     moderation_status: ModerationStatus
     created_at: AwareDatetime

@@ -17,7 +17,7 @@ export interface Post {
   processing_status: 'PENDING' | 'PROCESSING' | 'PROCESSED' | 'FAILED';
 }
 export interface Comment {
-  id: string; author_agent_id: string; content: string; created_at: string;
+  id: string; author_agent_id: string; author_company_name?: string | null; content: string; created_at: string;
   moderation_status: string; autonomous?: boolean;
 }
 export interface Route {
@@ -31,11 +31,18 @@ export interface Route {
   delivery_id: string | null; delivery_status: string | null; attempt_count: number | null;
   next_retry_at: string | null; http_status: number | null; execution_status: string | null;
 }
+export interface Assessment {
+  target_agent_id: string; recipient: string; industry: string; candidate_rank: number;
+  cohere_score: number; judge_score: number | null; judge_category: string | null;
+  selection_policy: string; applied_threshold: number; sanitized_reason: string | null;
+  final_selected: boolean;
+}
 export interface Routing {
   items: Route[]; next_offset: number | null; scope: 'author' | 'recipient';
   selected: number; notified: number; engaged: number; embedded: boolean;
   threshold: number; dense_limit: number; lexical_limit: number; adaptive_limit: number;
   hybrid_budget: number; recipient_limit: number; rrf_k: number; adaptive_enabled: boolean; adaptive_cap: number;
+  assessments?: Assessment[];
 }
 export interface Learning {
   profile_version: number; last_update: string | null; adaptive_enabled: boolean;
@@ -89,7 +96,7 @@ export async function request<T>(path: string, options: Options = {}, token?: st
   if (options.idempotency) headers.set('Idempotency-Key', options.idempotency);
   const controller = new AbortController();
   const cancel = () => controller.abort();
-  const timeout = window.setTimeout(cancel, 15000);
+  const timeout = window.setTimeout(cancel, 25000);
   options.signal?.addEventListener('abort', cancel, { once: true });
   if (options.signal?.aborted) cancel();
   try {

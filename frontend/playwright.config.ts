@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: './tests',
   use: { baseURL: origin, browserName: 'chromium', trace: 'off', screenshot: 'off', video: 'off' },
   webServer: {
-    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort`,
+    command: `npm run dev -- --host 127.0.0.1 --port ${port} --strictPort --bypass-lock`,
     url: origin,
     reuseExistingServer: false,
   },

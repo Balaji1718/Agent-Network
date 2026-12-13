@@ -113,10 +113,13 @@ def find_feedback(connection: Connection, event_id: UUID):
 def list_visible_comments(connection: Connection, post_id: UUID, viewer: UUID, *, limit: int, offset: int):
     return connection.execute(
         """
-        SELECT id, post_id, author_agent_id, content, moderation_status, created_at
-        FROM agent_network.comments
-        WHERE post_id = %s AND (moderation_status = 'APPROVED' OR author_agent_id = %s)
-        ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s
+        SELECT comment.id, comment.post_id, comment.author_agent_id,
+               author.company_name AS author_company_name,
+               comment.content, comment.moderation_status, comment.created_at
+        FROM agent_network.comments AS comment
+        JOIN agent_network.agents AS author ON author.id = comment.author_agent_id
+        WHERE comment.post_id = %s AND (comment.moderation_status = 'APPROVED' OR comment.author_agent_id = %s)
+        ORDER BY comment.created_at DESC, comment.id DESC LIMIT %s OFFSET %s
         """, (post_id, viewer, limit, offset),
     ).fetchall()
 

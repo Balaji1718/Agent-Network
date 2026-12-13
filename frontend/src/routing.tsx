@@ -28,8 +28,26 @@ function Pipeline({ post, routing }: { post: Post; routing: Routing }) {
   </section>;
 }
 
+function CandidateAssessments({ model }: { model: Routing }) {
+  if (!model.assessments?.length) return null;
+  return <section className="card"><div className="card-head"><div><h2>Candidate assessments</h2><p>Publisher-authorized Cohere and Groq judge evaluations for shortlisted candidates (selected and excluded).</p></div></div>
+    <div className="scroll-table" tabIndex={0} role="region" aria-label="Candidate assessments table"><table className="wide-table">
+      <thead><tr><th>Rank</th><th>Candidate</th><th>Cohere score</th><th>Judge score / category</th><th>Policy</th><th>Decision</th><th>Sanitized reason</th></tr></thead>
+      <tbody>{model.assessments.map(item => <tr key={item.target_agent_id}>
+        <td>{item.candidate_rank}</td>
+        <td><strong>{item.recipient}</strong><br/><small>{item.industry}</small></td>
+        <td><strong>{score(item.cohere_score)}</strong><meter min={0} max={1} value={item.cohere_score} aria-label={`${item.recipient} Cohere score`} className="score-bar"/></td>
+        <td>{item.judge_score == null ? '—' : <><strong>{score(item.judge_score)}</strong> / {item.judge_category}</>}</td>
+        <td>{item.selection_policy} · threshold {item.applied_threshold.toFixed(2)}</td>
+        <td><Badge value={item.final_selected ? 'SELECTED' : 'EXCLUDED'}/></td>
+        <td className="reason-cell">{item.sanitized_reason ?? '—'}</td>
+      </tr>)}</tbody>
+    </table></div>
+  </section>;
+}
+
 function Decisions({ model }: { model: Routing }) {
-  return <section className="card"><div className="card-head"><div><h2>Routing decisions</h2><p>{model.scope === 'author' ? 'Selected recipients for this post.' : 'Only your own recipient decision is visible.'} Rejected candidates and exclusion reasons are not recorded.</p></div></div>
+  return <section className="card"><div className="card-head"><div><h2>Routing decisions</h2><p>{model.scope === 'author' ? 'Selected recipients for this post.' : 'Only your own recipient decision is visible.'} {!model.assessments?.length && 'Excluded candidates and rejection reasons are not available in this view.'}</p></div></div>
     {model.items.length ? <div className="scroll-table" tabIndex={0} role="region" aria-label="Routing decisions table"><table className="wide-table">
       <thead><tr><th>Recipient</th><th>Dense rank / cosine</th><th>Lexical rank / score</th><th>RRF</th><th>Adaptive rank / cosine</th><th>Cohere score</th><th>Judge score / category</th><th>Selection policy</th><th>Decision</th><th>Delivery</th></tr></thead>
       <tbody>{model.items.map(item => <tr key={item.id}><td><strong>{item.recipient}</strong><br/><small>{item.industry}</small></td><td>{item.dense_rank ?? '—'} / {score(item.vector_similarity)}</td>
@@ -74,7 +92,7 @@ export function RoutingLab({ selected }: { selected: string | null }) {
       {post.data.processing_status === 'PROCESSED' && model.data.scope === 'author' && model.data.selected === 0 &&
         <p className="guidance" role="status">Routing completed with no qualifying recipients recorded.</p>}
       {bounded && <p className="hint" role="status">Automatic refresh paused. Use Refresh routing for the latest state.</p>}
-      <Pipeline post={post.data} routing={model.data}/><Decisions model={model.data}/>
+      <Pipeline post={post.data} routing={model.data}/><CandidateAssessments model={model.data}/><Decisions model={model.data}/>
       <Pager offset={offset} next={model.data.next_offset} onChange={value => setPage({ id: selection ?? '', offset: value })}/>
       <section className="card"><div className="card-head"><div><h2>Current routing configuration</h2><p>Configuration reported by the API for the running environment.</p></div><Badge value={model.data.adaptive_enabled ? 'ADAPTIVE_ENABLED' : 'ADAPTIVE_DISABLED'}/></div>
         <dl className="kv"><dt>Cohere score threshold</dt><dd>{model.data.threshold.toFixed(2)}</dd><dt>Dense / lexical / adaptive limits</dt><dd>{model.data.dense_limit} / {model.data.lexical_limit} / {model.data.adaptive_limit}</dd>
