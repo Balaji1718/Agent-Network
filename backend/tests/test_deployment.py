@@ -18,8 +18,13 @@ def test_combined_spa_serving_precedence_and_path_traversal_protection(tmp_path)
     (tmp_path / ".env").write_text("SECRET=do-not-serve", encoding="utf-8")
     (dist / ".hidden").write_text("hidden", encoding="utf-8")
 
+    from datetime import datetime, timezone
+
     status_file = tmp_path / "worker-status.json"
-    status_file.write_text(json.dumps({"status": "running", "stage_errors": {}}), encoding="utf-8")
+    status_file.write_text(
+        json.dumps({"status": "running", "updated_at": datetime.now(timezone.utc).isoformat(), "stage_errors": {}}),
+        encoding="utf-8",
+    )
 
     settings = Settings(
         _env_file=None,
@@ -121,3 +126,20 @@ def test_worker_host_isolates_stage_errors_and_writes_status(monkeypatch, tmp_pa
     written = json.loads(status_file.read_text(encoding="utf-8"))
     assert written["status"] == "degraded"
     assert written["stage_errors"] == {"relay": "OperationalError"}
+
+
+def test_worker_health_marks_stale_and_stopped_statuses_accurately(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    status_file = tmp_path / "worker-status.json"
+    settings = Settings(_env_file=None, worker_status_file=status_file)
+    app = create_app(settings)
+    with TestClient(app) as client:
+        old_ts = (datetime.now(timezone.utc) - timedelta(seconds=300)).isoformat()
+        status_file.write_text(json.dumps({"status": "running", "updated_at": old_ts}), encoding="utf-8")
+        res = client.get("/health/workers").json()
+        assert res["status"] == "stale" and res["stale"] is True
+
+        status_file.write_text(json.dumps({"status": "stopped", "updated_at": old_ts}), encoding="utf-8")
+        res_stopped = client.get("/health/workers").json()
+        assert res_stopped["status"] == "stopped" and res_stopped["stale"] is False

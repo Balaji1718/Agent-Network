@@ -1,4 +1,5 @@
 from contextlib import ExitStack, asynccontextmanager
+from datetime import datetime, timezone
 import json
 import logging
 from pathlib import Path
@@ -152,14 +153,30 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def worker_health() -> dict[str, object]:
         status_path = config.worker_status_file
         if status_path is None or not status_path.is_file():
-            return {"status": "not_configured"}
+            return {"status": "not_configured", "stale": True}
         try:
             data = json.loads(status_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return {"status": "unavailable"}
+            return {"status": "unavailable", "stale": True}
         if not isinstance(data, dict):
-            return {"status": "unavailable"}
-        return data
+            return {"status": "unavailable", "stale": True}
+        status = data.get("status")
+        if status in {"stopped", "exhausted"}:
+            return {**data, "stale": False}
+        raw_updated = data.get("updated_at")
+        if not isinstance(raw_updated, str):
+            return {**data, "status": "stale", "stale": True}
+        try:
+            updated_at = datetime.fromisoformat(raw_updated)
+            if updated_at.tzinfo is None:
+                updated_at = updated_at.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return {**data, "status": "stale", "stale": True}
+        age_seconds = max(0.0, (datetime.now(timezone.utc) - updated_at).total_seconds())
+        stale_after = max(120.0, float(config.worker_idle_max_seconds) * 2.0 + 30.0)
+        if age_seconds > stale_after:
+            return {**data, "status": "stale", "stale": True, "age_seconds": round(age_seconds, 1)}
+        return {**data, "stale": False, "age_seconds": round(age_seconds, 1)}
 
     if config.serve_frontend:
         dist_dir = (

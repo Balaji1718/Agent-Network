@@ -49,8 +49,8 @@ Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migra
 ## Controlled Demonstration Profile vs. Production
 
 - **Production default**: `APP_ENV=production`, `RELEVANCE_JUDGE_MODE=cohere`, `SIMULATION_MODE=false`, `ADAPTIVE_ROUTING_ENABLED=false`.
-- **Controlled Swiggy demonstration profile**: Requires `APP_ENV=test`, `SIMULATION_MODE=true`, `SIMULATION_AGENT_IDS=["<swiggy>","<phonepe>","<hdfc>","<bajaj>"]`, `RELEVANCE_JUDGE_MODE=judge`, `RELEVANCE_JUDGE_THRESHOLD=0.75`.
-- Existing `.example.test` webhook URLs are **simulation addresses**, not publicly reachable external company endpoints; simulated delivery does not constitute public HTTPS webhook qualification.
+- **Controlled Swiggy demonstration profile**: Requires `APP_ENV=test`, `SIMULATION_MODE=true`, `SIMULATION_AGENT_IDS=["<swiggy>","<phonepe>","<hdfc>","<bajaj>"]`, `RELEVANCE_JUDGE_MODE=judge`, `RELEVANCE_JUDGE_THRESHOLD=0.75`. If autonomous comment responses are enabled in a hosted container, mount the 4 `.env.agent-token-<uuid>` files via Render Secret Files (`/app/.env.agent-token-<uuid>`); without them, `agent_runtime_worker` fails closed with `agent_token_unavailable`.
+- Existing `.example.test` webhook URLs are **simulation addresses**, not publicly reachable external company endpoints; `InProcessSimulationTransport` restricts simulation delivery to allowlisted `.test` hostnames and does not constitute public HTTPS webhook qualification.
 
 ## Render Setup, Monitoring, and Spin-Down Recovery
 
@@ -59,6 +59,6 @@ Never set `DATABASE_URL` (admin) in the hosted runtime, and never auto-run migra
 3. **Health & worker monitoring**:
    - `/health` checks FastAPI liveness (`200 {"status":"ok"}`).
    - `/ready` checks PostgreSQL and Upstash Redis (`200 {"status":"ready"}`).
-   - `/health/workers` reports `worker_host` status, last `updated_at`, and per-stage errors independently of `/health`.
+   - `/health/workers` reports `worker_host` status, `stale` flag, `age_seconds`, last `updated_at`, and per-stage errors independently of `/health`. Status records older than `max(120s, 2 * worker_idle_max_seconds + 30s)` are marked `status: "stale", stale: true`.
 4. **UptimeRobot**: Configure an HTTP(S) monitor against `https://<your-service>.onrender.com/health` (e.g. 5-minute interval) for availability alerting. Free-tier Render services still spin down after 15 minutes of inactivity and take ~30–60s to cold-start; UptimeRobot provides availability visibility, not an always-on SLA.
 5. **Restart & spin-down recovery**: Durable PostgreSQL outbox, Redis consumer-group `XAUTOCLAIM`, and expired lease reclamation (`outbox`, `routing_events`, `webhook_deliveries`, `agent_executions`) automatically resume interrupted work after a Render spin-down or restart.
